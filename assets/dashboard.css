@@ -290,17 +290,33 @@ a.metric:hover .metric-label { color: var(--ink); text-decoration: underline; te
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; align-items: start; }
 .split .bars-row { grid-template-columns: 92px minmax(0, 1fr) 62px; }
 
-/* わかったこと */
-.insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 34px; margin: 0; padding: 0; list-style: none; }
-.insights li { padding: 16px 0 18px; border-top: 1px solid var(--line); font-family: var(--font-jp); }
-.insights h3 { margin-bottom: 6px; font-size: 15px; font-weight: 700; }
-.insights p { margin: 0; font-size: 13px; line-height: 1.8; }
-.insights a { display: inline-block; margin-top: 8px; color: var(--green); font-size: 12px; text-underline-offset: 3px; }
+/* 2者の比較 */
+.is-phone { --side: var(--green); }
+.is-others { --side: var(--c-access); }
+.versus-head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; font-family: var(--font-jp); font-size: 12px; }
+.versus-head > div { padding: 12px 16px; border-top: 3px solid var(--side); background: var(--paper); }
+.versus-head h3 { margin-bottom: 4px; font-size: 14px; }
+.versus-head strong { margin-right: 3px; font-family: var(--font-body); font-size: 27px; }
+.versus-head p { margin: 2px 0 0; color: var(--muted); }
+.versus-title { margin: 26px 0 12px; font-family: var(--font-jp); font-size: 15px; }
+.versus-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.versus-grid.is-numbers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.versus-item { padding: 14px 12px; border: 1px solid var(--line); text-align: center; font-family: var(--font-jp); }
+.versus-item h4 { margin: 0 0 10px; font-size: 13px; }
+.versus-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.versus-pair p { margin: 4px 0 0; font-size: 11px; }
+.versus-pair small { display: block; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.versus-number strong { font-family: var(--font-body); font-size: 25px; border-bottom: 3px solid var(--side); }
+.donut-figure { position: relative; max-width: 104px; margin: 0 auto; }
+.donut-figure svg { display: block; transform: rotate(-90deg); }
+.donut-figure circle { fill: none; stroke: var(--side); stroke-width: 13; }
+.donut-figure .donut-track { stroke: #e4e9e5; }
+.donut-figure strong { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-body); font-size: 17px; font-variant-numeric: tabular-nums; }
 
 /* 表の追加分 */
 .data-table .is-left { text-align: left; font-family: var(--font-jp); }
 .data-table thead th { font-family: var(--font-jp); white-space: normal; }
-.data-table th { min-width: 5.5em; }
+.data-table th { min-width: 6.5em; }
 .data-table tbody th { white-space: normal; }
 .cell-text { display: block; min-width: 240px; white-space: normal; line-height: 1.7; }
 .rank { display: inline-block; min-width: 30px; color: var(--muted); font-family: var(--font-body); font-weight: 400; }
@@ -309,25 +325,36 @@ a.metric:hover .metric-label { color: var(--ink); text-decoration: underline; te
 
 /* 投稿 */
 .map { height: 440px; background: var(--paper); z-index: 0; }
-.leaflet-popup-content-wrapper { border-radius: 2px; }
-.leaflet-popup-content { margin: 0; font-family: var(--font-jp); }
-.leaflet-popup-content p { margin: 0; }
-.posts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; }
+.posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .posts .empty-state { grid-column: 1 / -1; }
-.post { min-width: 0; }
-.post-photo { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: var(--paper); }
+.post { min-width: 0; display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.post:hover, .post:focus-visible { border-color: var(--green); box-shadow: 0 6px 18px rgba(25, 38, 33, .1); }
+.post:focus-visible, .post-dialog-close:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.post-media { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: #e9edeb; }
+.post-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
 .post-photo.is-broken { visibility: hidden; }
-.post-body { padding: 9px 0 0; font-family: var(--font-jp); }
-.leaflet-popup-content .post-body { padding: 10px 12px 12px; }
-.post-body p { margin: 0 0 6px; }
-.post-text { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.post-body { display: flex; flex: 1; flex-direction: column; gap: 5px; padding: 12px 13px 14px; font-family: var(--font-jp); }
+.post-body strong { font-size: 12px; overflow-wrap: anywhere; }
+.post time, .post-dialog time { color: var(--muted); font-size: 11px; }
+.post-text { font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.post .post-text { min-height: 4.8em; max-height: 4.8em; overflow: hidden; }
 .post-text span { display: block; }
-.leaflet-popup-content .post-photo { aspect-ratio: 4 / 3; }
-.post-spot { color: var(--muted); font-size: 11px; }
-.post-facts { display: flex; gap: 14px; font-size: 12px; }
-.post-meta b { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.post-meta time { flex: none; }
-.post-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; }
+.post-spot { color: var(--muted); font-size: 12px; }
+.post-facts { display: flex; gap: 14px; margin-top: auto; color: var(--muted); font-size: 11px; }
+.post-facts strong { color: var(--ink); }
+
+/* 投稿の拡大表示。写真は縦横比を保ち、切り抜かない */
+.post-dialog { width: min(920px, calc(100% - 32px)); max-width: none; max-height: 90vh; padding: 0; border: 0; background: var(--surface); color: var(--ink); font-family: var(--font-jp); }
+.post-dialog::backdrop { background: rgba(18, 27, 23, .68); }
+.post-dialog-shell { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr); }
+.post-dialog-media { min-height: 360px; display: grid; place-items: center; background: #e9edeb; }
+.post-dialog-media img { display: block; width: auto; height: auto; max-width: 100%; max-height: 84vh; object-fit: contain; }
+.post-dialog-text { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 52px 30px 30px; }
+.post-dialog-text > strong { font-size: 15px; overflow-wrap: anywhere; }
+.post-dialog-text p { margin: 0; }
+.post-dialog-text .post-text { padding: 14px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.9; }
+.post-dialog-text .post-facts { margin: 0; font-size: 12px; }
+.post-dialog-close { position: absolute; z-index: 1; top: 10px; right: 10px; width: 38px; height: 38px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 25px; line-height: 1; cursor: pointer; }
 
 @media (max-width: 700px) {
   .dashboard-layout { display: block; }
@@ -365,13 +392,21 @@ a.metric:hover .metric-label { color: var(--ink); text-decoration: underline; te
   .column-plot { height: 150px; }
   .column-value { font-size: 9px; }
   .column-label { font-size: 9px; }
-  .minis, .insights, .split { grid-template-columns: minmax(0, 1fr); }
+  .minis, .split { grid-template-columns: minmax(0, 1fr); }
   .bars-row, .split .bars-row { grid-template-columns: minmax(0, 1fr) auto; }
   .bars-row .bar-track { grid-column: 1 / -1; grid-row: 2; height: 12px; }
   .bars-value { text-align: right; }
   .input-search, .filter-sub .input-search { width: 100%; }
   .map { height: 340px; }
-  .posts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .posts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .post-body { padding: 10px; }
+  .post-dialog-shell { grid-template-columns: minmax(0, 1fr); }
+  .post-dialog-media { min-height: 0; }
+  .post-dialog-media img { max-height: 58vh; }
+  .post-dialog-text { padding: 18px 20px 22px; }
+  .versus-head { gap: 9px; }
+  .versus-head > div { padding: 10px 12px; }
+  .versus-grid, .versus-grid.is-numbers { grid-template-columns: minmax(0, 1fr); gap: 9px; }
 }
 
 @media (max-width: 390px) {

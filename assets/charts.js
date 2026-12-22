@@ -113,12 +113,19 @@
         h("div", { class: "bars-value" }, h("strong", {}, num(x.value)), unit, x.text ? h("small", {}, x.text) : null))));
   }
 
-  /** 画面ごとの人数（順番のある段階）。前の段階からの割合を付ける。 */
-  function funnel(rows, color) {
-    return bars(rows.map((r, i) => ({
-      label: r.label, value: r.users,
-      text: i ? "前の画面から " + pct(r.users, rows[i - 1].users) : "",
-    })), color, "人");
+  /** 割合のドーナツ。中央に割合、下に人数を書く。 */
+  function donut({ label, value, total, color }) {
+    const rate = total ? value / total : 0, length = 2 * Math.PI * 40;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("aria-hidden", "true");
+    [["donut-track", 1], [color, rate]].forEach(([cls, share]) => {
+      const c = document.createElementNS(svg.namespaceURI, "circle");
+      for (const [k, v] of Object.entries({ class: cls, cx: 50, cy: 50, r: 40, "stroke-dasharray": share * length + " " + length })) c.setAttribute(k, v);
+      if (share) svg.append(c);
+    });
+    return h("div", { class: "donut" }, h("div", { class: "donut-figure" }, svg, h("strong", {}, pct(value, total))),
+      h("p", {}, label, h("small", {}, num(value) + " / " + num(total) + "人")));
   }
 
   /** 表。columns = [{ label, cell(row), left }]。limit を超える分は、ボタンで全部出す。 */
@@ -138,5 +145,5 @@
   const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes.flat());
   const mainDaysOf = (meta) => String(meta.event_days).split("|");
 
-  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, metric, columns, bars, funnel, table, put, mainDaysOf });
+  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, metric, columns, bars, donut, table, put, mainDaysOf });
 })();
