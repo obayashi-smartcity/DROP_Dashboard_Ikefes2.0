@@ -19,7 +19,7 @@
       ranked.forEach((s, i) => { s.rank = i + 1; });
       put("spots", D.table([
         { label: "スポット", cell: (s) => [h("span", { class: "rank" }, s.rank), s.name] },
-        { label: "見た人（台）", cell: (s) => h("strong", {}, num(s.users)) },
+        { label: "見た人", cell: (s) => h("strong", {}, num(s.users)) },
         { label: "詳細ページなどの閲覧", cell: (s) => num(s.page) },
         { label: "埋め込みMAPでの表示", cell: (s) => num(s.map) },
       ], ranked.filter((s) => s.name.toLowerCase().includes(word)), word ? 0 : 20));
@@ -30,13 +30,13 @@
       const total = users.count("all", "all", p);
       const views = pv("all", "all", p);
       put("kpis",
-        D.metric({ label: "利用者", value: total, unit: "台", sub: "運営を除く端末の数" }),
+        D.metric({ label: "利用者", value: total, unit: "人", sub: "端末ごとに1人と数えています" }),
         D.metric({ label: "閲覧数", value: views, unit: "回" }),
         D.metric({ label: "見られたスポット", value: users.keys("spot").filter((k) => users.count("spot", k, p)).length, unit: "か所" }));
       const list = (dim) => users.keys(dim).map((key) => ({ label: key, value: users.count(dim, key, p), views: pv(dim, key, p) }))
         .filter((x) => x.value).sort((a, b) => b.value - a.value);
-      put("funcs", D.bars(list("func").map((x) => ({ ...x, text: D.pct(x.value, total) + "、閲覧 " + num(x.views) + "回" })), "c-access", "台"));
-      put("devices", D.bars(list("device").map((x) => ({ ...x, text: D.pct(x.value, total) + "、閲覧 " + num(x.views) + "回" })), "c-access", "台"));
+      put("funcs", D.bars(list("func").map((x) => ({ ...x, text: D.pct(x.value, total) + "、閲覧 " + num(x.views) + "回" })), "c-access", "人"));
+      put("devices", D.bars(list("device").map((x) => ({ ...x, text: D.pct(x.value, total) + "、閲覧 " + num(x.views) + "回" })), "c-access", "人"));
       renderSpots();
     }
 

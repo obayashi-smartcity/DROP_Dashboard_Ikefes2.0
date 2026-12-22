@@ -1,4 +1,4 @@
-/** 投稿・いいね！：投稿画面ごとの人数、投稿マップ、投稿の一覧（並べ替えがランキングを兼ねる） */
+/** 投稿・いいね！：投稿マップ、投稿の一覧（並べ替えがランキングを兼ねる） */
 (() => {
   "use strict";
   const D = window.Dashboard;
@@ -7,20 +7,32 @@
   const SORTS = [["いいね！の多い順", (a, b) => b.likes - a.likes || b.pv - a.pv], ["閲覧の多い順", (a, b) => b.pv - a.pv || b.likes - a.likes],
     ["新しい順", (a, b) => (a.at < b.at ? 1 : -1)]];
   let map = null, layer = null;
+  const formatTime = (at) => D.md(at) + "（" + "日月火水木金土"[new Date(at.slice(0, 10) + "T00:00:00Z").getUTCDay()] + "） " + at.slice(11, 16);
   const normalize = (v) => String(v).normalize("NFKC").toLowerCase();
 
   /** 画像。http(s) 以外の URL は使わない。 */
   function photo(url, alt, cls) {
     return /^https?:\/\//.test(url) ? h("img", { src: url, alt, class: cls, loading: "lazy", onerror: (e) => e.target.classList.add("is-broken") }) : null;
   }
-  const facts = (p) => h("p", { class: "post-facts" }, h("span", {}, "いいね！ ", h("strong", {}, num(p.likes))), h("span", {}, "閲覧 ", h("strong", {}, num(p.pv))));
+  const facts = (p) => h("span", { class: "post-facts" }, h("span", {}, "いいね！ ", h("strong", {}, num(p.likes))), h("span", {}, "閲覧 ", h("strong", {}, num(p.pv))));
+
+  const dateTime = (p) => h("time", {}, p.when);
+  const text = (p) => h("p", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x)));
 
   function card(p) {
-    const image = photo(p.thumb, "", "post-photo");
-    return h("article", { class: "post" },
-      image && /^https?:\/\//.test(p.image) ? h("a", { href: p.image, target: "_blank", rel: "noopener noreferrer", "aria-label": "写真を大きく表示" }, image) : image,
-      h("div", { class: "post-body" }, h("p", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x))), p.spot ? h("p", { class: "post-spot" }, p.spot) : null,
-        facts(p), h("p", { class: "post-meta" }, h("b", { title: p.account }, p.account), h("time", {}, p.day.replace(/-/g, "/")))));
+    return h("button", { type: "button", class: "post", title: "写真を大きく表示", onclick: () => openPost(p) },
+      h("span", { class: "post-media" }, photo(p.thumb, "", "post-photo")),
+      h("span", { class: "post-body" }, h("strong", {}, p.account), dateTime(p),
+        h("span", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x))), facts(p)));
+  }
+
+  /** 元の画像を、縦横比を保ったままモーダルで見せる。読み込めないときは小さい画像を使う。 */
+  function openPost(p) {
+    const image = photo(p.image, p.account + "の投稿写真", "") || photo(p.thumb, p.account + "の投稿写真", "");
+    if (image) image.onerror = () => { image.onerror = null; image.src = p.thumb; };
+    put("post-dialog-body", h("div", { class: "post-dialog-media" }, image),
+      h("div", { class: "post-dialog-text" }, h("strong", {}, p.account), dateTime(p), text(p), p.spot ? h("p", { class: "post-spot" }, p.spot) : null, facts(p)));
+    document.getElementById("post-dialog").showModal();
   }
 
   function drawMap(posts) {
@@ -35,7 +47,7 @@
     layer = L.layerGroup().addTo(map);
     const placed = posts.filter((p) => typeof p.lat === "number" && typeof p.lng === "number" && p.lat && p.lng);
     placed.forEach((p) => L.circleMarker([p.lat, p.lng], { radius: 7, color: "#fff", weight: 2, fillColor: "#7a58b0", fillOpacity: 0.85 })
-      .bindPopup(() => card(p), { minWidth: 220, maxWidth: 220 }).addTo(layer));
+      .on("click", () => openPost(p)).addTo(layer));
     if (placed.length) {
       // 離れた場所の投稿に引っ張られないよう、中央の7割が入る範囲に合わせる
       const mid = (key) => { const v = placed.map((p) => p[key]).sort((a, b) => a - b); return [v[Math.floor((v.length - 1) * 0.15)], v[Math.ceil((v.length - 1) * 0.85)]]; };
@@ -46,9 +58,12 @@
 
   D.start((t, meta) => {
     const all = t("posts").map((p) => ({
-      ...p, account: String(p.account), phrases: String(p.text).split("\t"), day: String(p.at).slice(0, 10),
+      ...p, account: String(p.account), phrases: String(p.text).split("\t"), day: String(p.at).slice(0, 10), when: formatTime(String(p.at)),
       search: normalize([p.text, p.account, p.spot].join("\t")),
     }));
+    const dialog = document.getElementById("post-dialog");
+    document.getElementById("post-dialog-close").onclick = () => dialog.close();
+    dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
     const search = document.getElementById("post-search");
     const kinds = ["すべて", ...new Set(all.map((p) => p.kind))];
     let period = null, kind = kinds[0], sort = 0, shown = PAGE_SIZE;
@@ -56,8 +71,7 @@
     put("kpis",
       D.metric({ label: "投稿", value: meta.posts, unit: "件" }),
       D.metric({ label: "投稿した人", value: meta.posters, unit: "人" }),
-      D.metric({ label: "今年の投稿へのいいね！", value: meta.likes, unit: "件", sub: "昨年の投稿へは " + num(meta.likes_past) + "件" }));
-    put("funnel", D.funnel(t("funnel").filter((r) => r.funnel === "post"), "c-post"));
+      D.metric({ label: "今年の投稿へのいいね！", value: meta.likes, unit: "件" }));
     put("hidden-note", "非公開の投稿 " + num(meta.posts_hidden) + "件は、件数にだけ含め、地図と一覧には出していません。");
 
     const choice = (items, current, pick) => items.map((label, i) =>

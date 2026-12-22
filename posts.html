@@ -21,13 +21,6 @@
 <body class="is-pending">
   <main class="page">
     <section class="metrics cols-3" id="kpis" aria-label="主な数字"></section>
-    <section class="section">
-      <div class="section-heading"><h2>投稿の画面を見た人</h2></div>
-      <div class="section-body">
-        <div id="funnel"></div>
-        <p class="note">運営と出展者などを除き、user_idで数えています。</p>
-      </div>
-    </section>
     <section class="filter" id="filter" aria-label="期間の絞り込み"></section>
     <div class="filter filter-sub"><div class="seg seg-sub" id="kinds" role="group" aria-label="投稿した人の種類"></div>
       <input class="input input-search" type="search" id="post-search" placeholder="フレーズ・投稿者・スポットで探す" aria-label="フレーズ・投稿者・スポットで探す"></div>
@@ -45,9 +38,13 @@
         <div class="posts" id="list"></div>
         <div id="more"></div>
         <p class="note" id="hidden-note"></p>
-        <p class="note">いいね！は期間中に付いた数、閲覧は運営を除いた回数です。</p>
+        <p class="note">いいね！は期間中に付いた数、閲覧は運営を除いた回数です。投稿した人は、アカウントの数です。</p>
       </div>
     </section>
+    <dialog class="post-dialog" id="post-dialog" aria-label="投稿の詳細">
+      <button class="post-dialog-close" id="post-dialog-close" type="button" aria-label="閉じる">&times;</button>
+      <div class="post-dialog-shell" id="post-dialog-body"></div>
+    </dialog>
   </main>
 </body>
 </html>

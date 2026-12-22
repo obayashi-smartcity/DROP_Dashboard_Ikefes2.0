@@ -20,17 +20,17 @@
   <main class="page">
     <section class="filter" id="filter" aria-label="期間の絞り込み"></section>
     <section class="section">
-      <div class="section-heading"><h2>日別の利用者（台）</h2></div>
+      <div class="section-heading"><h2>日別の新しい利用者（人） <small id="total"></small></h2></div>
       <div class="section-body">
         <div id="daily"></div>
-        <p class="note">色の濃い棒が開催日（10/24・25）です。利用者は、運営を除いた端末の数です。同じ人でも、端末やブラウザーが違うと別に数えます。</p>
+        <p class="note">期間中に、みんまちDROPを初めて訪れ、最初のページがイケフェスだった人です（GAのfirst_visit）。以前から使っている人は入らないため、Summaryの利用者より少なくなります。<br>運営を除き、端末ごとに1人と数えています。<span id="duplicate"></span></p>
       </div>
     </section>
     <section class="section">
       <div class="section-heading"><h2>流入の種類</h2></div>
       <div class="section-body">
         <div id="groups"></div>
-        <p class="note">1人が複数の経路から来ることがあるため、合計は利用者数と一致しません。割合は、期間内の利用者に対するものです。<br>「記録なし」は、期間を通して流入元が一度も記録されなかった人です。URLの直接入力やブックマークのほか、記録に残らないリンクも含みます。</p>
+        <p class="note">1人につき、最初に来たときの流入を1つだけ数えています。区分はTableauと同じです。<br>「生きた建築ミュージアムフェスティバル大阪」は、メール・SNS・ポスターなどに付けた計測用URLやQRコードから来た人です。</p>
       </div>
     </section>
     <section class="section">
@@ -38,7 +38,6 @@
         <div class="seg seg-sub" id="source-kinds" role="group" aria-label="流入の種類"></div></div>
       <div class="section-body">
         <div id="sources"></div>
-        <p class="note">「告知・掲示物」は、計測用のパラメーターを付けたURLやQRコードです。</p>
       </div>
     </section>
   </main>
