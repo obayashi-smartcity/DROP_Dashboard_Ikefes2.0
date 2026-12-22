@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f2">
+  <meta name="robots" content="noindex, nofollow">
+  <title>流入分析 | イケフェス大阪2026 ダッシュボード</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23167457%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/dashboard.css">
+  <script src="config.js" defer></script>
+  <script src="assets/api.js" defer></script>
+  <script src="assets/charts.js" defer></script>
+  <script src="assets/inflow.js" defer></script>
+</head>
+<body class="is-pending">
+  <main class="page">
+    <section class="filter" id="filter" aria-label="期間の絞り込み"></section>
+    <section class="section">
+      <div class="section-heading"><h2>日別の利用者（台）</h2></div>
+      <div class="section-body">
+        <div id="daily"></div>
+        <p class="note">色の濃い棒が開催日（10/24・25）です。利用者は、運営を除いた端末の数です。同じ人でも、端末やブラウザーが違うと別に数えます。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>流入の種類</h2></div>
+      <div class="section-body">
+        <div id="groups"></div>
+        <p class="note">1人が複数の経路から来ることがあるため、合計は利用者数と一致しません。割合は、期間内の利用者に対するものです。<br>「記録なし」は、期間を通して流入元が一度も記録されなかった人です。URLの直接入力やブックマークのほか、記録に残らないリンクも含みます。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>流入元</h2>
+        <div class="seg seg-sub" id="source-kinds" role="group" aria-label="流入の種類"></div></div>
+      <div class="section-body">
+        <div id="sources"></div>
+        <p class="note">「告知・掲示物」は、計測用のパラメーターを付けたURLやQRコードです。</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

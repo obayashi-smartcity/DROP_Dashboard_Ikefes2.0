@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f2">
+  <meta name="robots" content="noindex, nofollow">
+  <title>アカウント登録 | イケフェス大阪2026 ダッシュボード</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23167457%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/dashboard.css">
+  <script src="config.js" defer></script>
+  <script src="assets/api.js" defer></script>
+  <script src="assets/charts.js" defer></script>
+  <script src="assets/signup.js" defer></script>
+</head>
+<body class="is-pending">
+  <main class="page">
+    <section class="filter" id="filter" aria-label="期間の絞り込み"></section>
+    <div class="filter filter-sub"><div class="seg seg-sub" id="kinds" role="group" aria-label="登録した人の種類"></div></div>
+    <section class="metrics cols-3" id="kpis" aria-label="主な数字"></section>
+    <section class="section">
+      <div class="section-heading"><h2>日別の登録</h2></div>
+      <div class="section-body">
+        <div id="daily"></div>
+        <p class="note">イケフェスをきっかけに登録した人です。運営は除いています。</p>
+      </div>
+    </section>
+    <div class="split">
+    <section class="section">
+      <div class="section-heading"><h2>性別</h2></div>
+      <div class="section-body">
+        <div id="gender"></div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>年代</h2></div>
+      <div class="section-body">
+        <div id="age"></div>
+        <p class="note">登録時に入力された値です。0代と100代以上は「未回答・不明」にまとめています。</p>
+      </div>
+    </section>
+    </div>
+    <section class="section">
+      <div class="section-heading"><h2>登録の画面を見た人</h2></div>
+      <div class="section-body">
+        <div id="funnel"></div>
+        <p class="note">全期間の値で、期間や種類の絞り込みは反映されません。運営と出展者などを除き、user_idで数えています。</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

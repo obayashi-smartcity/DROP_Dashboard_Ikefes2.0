@@ -1,0 +1,30 @@
+# DROP_Dashboard_Ikefes2.0
+
+イケフェス大阪2026の、みんまちDROPの利用状況を見る社内向けダッシュボードです。閲覧にはパスワードが必要です。
+
+> このリポジトリは公開されています。パスワード・フォルダー ID・元データ・個人データは、コミットするファイルに書きません。
+
+- 設計・数え方・表の増やし方：[docs/design.md](docs/design.md)
+- GAS の設定とデプロイ：[gas/dashboard/README.md](gas/dashboard/README.md)
+
+## 表示用データを作る
+
+Python 3.12 で、このリポジトリのフォルダーから実行します。追加のインストールは不要で、数秒で終わります。
+
+```sh
+py -3.12 tools/build_data.py "<元データのフォルダー>" ".memo/03_表示用データ"
+```
+
+- 元データのフォルダーに必要なもの：`mart_ga.csv`、`mart_user.csv`、`mart_drop.csv`、`mart_inspiration.csv`、`mart_stamp.csv`、`イベント参加user_id.txt`、`【イベント用】みんまちDROP_データ連携.xlsx`
+- コマンドで作られるのは11個です。`dash_insight.csv`、`dash_tableau.csv`、`dash_notes.csv` の3個は手書きの表で、コマンドでは作られず、上書きもされません。
+- 合わせて14個を Drive のフォルダーに置くと、約1分で画面に反映されます。
+- 実行後に表示される「検算用」の数字で、元データを正しく読めたか確かめられます。
+- 出力先は、git の対象外の場所（`.memo/` など）にしてください。
+
+## 画面を手元で確認する
+
+```sh
+py -3.12 -m http.server 8000
+```
+
+ブラウザで `http://localhost:8000/` を開きます。データは GAS から取得するので、`config.js` の `apiUrl` と閲覧パスワードが必要です。
