@@ -4,7 +4,7 @@
 // map：投稿マップの背景地図（CARTO）
 // version：画面のバージョン。更新のタイミングは AGENTS.md を参照
 window.DASHBOARD_CONFIG = {
-  apiUrl: "",
+  apiUrl: "https://script.google.com/macros/s/AKfycbwy0vPhO75g-A00XbOEkndKVpdZRo7eyx7vqnx3VNZpHnfW3BqCz9zYHvmqIkK3mjlJ6A/exec",
   targets: { access: 3400, signup: 500, poster: 100, stamp: 300, like: 0 },
   map: {
     cartoApiKey: "cb1_3mnu_1_9357092faaed80e557d7e696",
