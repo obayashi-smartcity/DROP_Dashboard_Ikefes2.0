@@ -415,6 +415,10 @@ def build(src, out, ga_file, survey_file, user_file, moved_file=None):
     write("listed_people", ["no", "group", "device", "dates", "pv", "sessions", "spots", "funcs"],
           [(i, label(u), "・".join(sorted(DEVICE.get(d, "その他") for d in people[u]["dev"])), " ".join(sorted({r["event_date_jp"] for r in by[u]})),
             people[u]["pv"], people[u]["sessions"], people[u]["spots"], pack(people[u]["func"])) for i, u in enumerate(seen_listed, 1)])
+    # その人の動き（1行＝1回の閲覧）。no は listed_people と同じ番号
+    write("listed_log", ["no", "at", "device", "func", "page", "source"],
+          [(i, r["t"].strftime("%Y-%m-%d %H:%M:%S"), DEVICE.get(r["category"], "その他"), r["func"], landing_of(r, lambda eid: spot_name(names, fallback, eid))[1], r["source_description"].strip())
+           for i, u in enumerate(seen_listed, 1) for r in sorted(by[u], key=lambda r: r["t"])])
 
     # --- そのほか ---
     total = {"start": DAYS[0], "end": DAYS[-1], "event_days": "|".join(sorted(MAIN_DAYS)),

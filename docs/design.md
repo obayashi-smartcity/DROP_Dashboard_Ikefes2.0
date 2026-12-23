@@ -71,7 +71,7 @@
 | `dash_actions.csv` | 投稿・スタンプ・いいね！の1件ずつ。`no` は `dash_posts.csv` の番号で、非公開の投稿は空 | スクリプト |
 | `dash_visits.csv` | 会員のログイン中の閲覧（1人1日で1行） | スクリプト |
 | `dash_survey.csv` / `dash_survey_items.csv` | アンケートの回答（複数選択は1つずつ）、設問と選択肢 | スクリプト |
-| `dash_listed_people.csv` | 対面参加者リストの1人ごとの利用。名前はない | スクリプト |
+| `dash_listed_people.csv` / `dash_listed_log.csv` | 対面参加者リストの1人ごとの利用と、1回ごとの閲覧。`no` でつなぐ。名前はない | スクリプト |
 | `dash_tableau.csv` / `dash_notes.csv` | Tableau との違い、比較ページの注記 | 手書き |
 
 画面の数字は、どれも CSV をフィルターで絞り込んで確かめられるようにする。集計した表だけでは確かめられないものは、明細の `list_*.csv` をスクリプトで作る。画面では読まない（GAS は `dash_` で始まる表だけを返す）。
