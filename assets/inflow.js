@@ -1,4 +1,4 @@
-/** 流入分析：新しい利用者（first_visit）の日別、流入の種類、流入元 */
+/** 流入分析：新しい利用者（first_visit）の日別、流入の種類、埋め込みMAPからの流入、流入元 */
 (() => {
   "use strict";
   const D = window.Dashboard;
@@ -16,7 +16,8 @@
       list.forEach((r) => { const k = keyOf(r); m.set(k, { ...r, users: (m.get(k)?.users || 0) + r.users }); });
       return [...m.values()].sort((a, b) => b.users - a.users);
     };
-    const kinds = [ALL, ...groupBy(rows.filter((r) => r.category !== DUPLICATE), (r) => r.category).map((r) => r.category)];
+    const { isMap } = X;   // 埋め込みMAPに着地した人は、流入の種類・流入元とは別に数える
+    const kinds = [ALL, ...groupBy(rows.filter((r) => r.category !== DUPLICATE && !isMap(r)), (r) => r.category).map((r) => r.category)];
     let list = [], kind = ALL, period = null;
 
     function renderSources() {
@@ -25,7 +26,7 @@
         { label: "流入元", cell: (r) => r.source || "（説明なし）" },
         { label: "種類", left: true, cell: (r) => r.category },
         { label: "人数", cell: (r) => h("strong", {}, num(r.users)) },
-      ], groupBy(list.filter((r) => kind === ALL || r.category === kind), (r) => r.category + "\n" + r.source), 15, (r) => X.inflow(period, r.category, r.source)));
+      ], groupBy(list.filter((r) => !isMap(r) && (kind === ALL || r.category === kind)), (r) => r.category + "\n" + r.source), 15, (r) => X.inflow(period, { map: false, category: r.category, source: r.source })));
     }
 
     D.periodFilter(document.getElementById("filter"), meta, (p) => {
@@ -37,7 +38,11 @@
       put("duplicate", "別タブで開いて重複した " + num(count(inPeriod) - total) + "人は除いています。");
       put("daily", D.columns({ days: p.days, mainDays: D.mainDaysOf(meta), unit: "人", color: "c-access", value: (d) => count(list.filter((r) => r.date === d)),
         pick: (d) => X.inflow({ from: d, to: d, days: [d], has: (x) => x === d }) }));
-      put("groups", D.bars(groupBy(list, (r) => r.category).map((r) => ({ label: r.category, value: r.users, text: D.pct(r.users, total), pick: () => X.inflow(p, r.category) })), "c-access", "人"));
+      const map = list.filter(isMap), site = list.filter((r) => !isMap(r));
+      put("groups-total", "埋め込みMAPを除く " + num(count(site)) + "人");
+      put("groups", D.bars(groupBy(site, (r) => r.category).map((r) => ({ label: r.category, value: r.users, text: D.pct(r.users, count(site)), pick: () => X.inflow(p, { map: false, category: r.category }) })), "c-access", "人"));
+      put("map-total", num(count(map)) + "人");
+      put("map", D.bars(groupBy(map, (r) => r.entry).map((r) => ({ label: r.entry, value: r.users, text: D.pct(r.users, count(map)), pick: () => X.inflow(p, { map: true, entry: r.entry }) })), "c-access", "人"));
       renderSources();
     });
   });

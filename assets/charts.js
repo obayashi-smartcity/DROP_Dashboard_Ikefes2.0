@@ -121,19 +121,36 @@
         hit(x.pick, x.label + " " + num(x.value) + unit))));
   }
 
-  /** 割合のドーナツ。中央に割合、下に人数を書く。 */
-  function donut({ label, value, total, color }) {
-    const rate = total ? value / total : 0, length = 2 * Math.PI * 40;
+  /** 輪の図。parts = [[色のクラス, 割合]] を、上から時計回りにつなぐ。すき間は gap（輪の長さに対する割合）。 */
+  function ring(parts, gap = 0) {
+    const length = 2 * Math.PI * 40;
+    let from = 0;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
     svg.setAttribute("aria-hidden", "true");
-    [["donut-track", 1], [color, rate]].forEach(([cls, share]) => {
+    [["donut-track", 1], ...parts].forEach(([cls, share], i) => {
       const c = document.createElementNS(svg.namespaceURI, "circle");
-      for (const [k, v] of Object.entries({ class: cls, cx: 50, cy: 50, r: 40, "stroke-dasharray": share * length + " " + length })) c.setAttribute(k, v);
+      const attrs = { class: cls, cx: 50, cy: 50, r: 40, "stroke-dasharray": Math.max(0, share - (i ? gap : 0)) * length + " " + length, "stroke-dashoffset": -from * length };
+      for (const [k, v] of Object.entries(attrs)) c.setAttribute(k, v);
       if (share) svg.append(c);
+      if (i) from += share;
     });
-    return h("div", { class: "donut" }, h("div", { class: "donut-figure" }, svg, h("strong", {}, pct(value, total))),
+    return svg;
+  }
+
+  /** 割合のドーナツ。中央に割合、下に人数を書く。 */
+  function donut({ label, value, total, color }) {
+    return h("div", { class: "donut" }, h("div", { class: "donut-figure" }, ring([[color, total ? value / total : 0]]), h("strong", {}, pct(value, total))),
       h("p", {}, label, h("small", {}, num(value) + " / " + num(total) + "人")));
+  }
+
+  /** 内訳のドーナツ。中央に合計、右に項目ごとの割合と数を書く。items = [{ label, value, color, pick }] */
+  function shares(items, unit) {
+    const total = sum(items, (x) => x.value);
+    return h("div", { class: "shares" },
+      h("div", { class: "donut-figure" }, ring(items.map((x) => [x.color, total ? x.value / total : 0]), 0.008), h("strong", {}, num(total) + unit)),
+      h("ul", { class: "shares-list" }, items.map((x) => h("li", { class: x.color + (x.pick ? " is-pick" : "") },
+        h("span", { class: "shares-label" }, x.label), h("strong", {}, pct(x.value, total)), h("small", {}, num(x.value) + unit), hit(x.pick, x.label + " " + num(x.value) + unit)))));
   }
 
   /** 表。columns = [{ label, cell(row), left }]。limit を超える分は、ボタンで全部出す。pick(row) があれば行を押せる。 */
@@ -154,5 +171,5 @@
   const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes.flat());
   const mainDaysOf = (meta) => String(meta.event_days).split("|");
 
-  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, bars, donut, table, put, mainDaysOf });
+  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, bars, donut, shares, table, put, mainDaysOf });
 })();
