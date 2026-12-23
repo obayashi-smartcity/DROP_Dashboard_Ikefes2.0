@@ -1,11 +1,11 @@
 """ダッシュボード表示用の小さい集計CSV（dash_*.csv）を作る。
 
 使い方（Python 3.12。追加のインストールは不要）：
-    py -3.12 tools/build_data.py <元データのフォルダー> <出力フォルダー> [mart_ga の CSV] [アンケートの Excel] [mart_user の CSV] [作り替えの対応表]
+    py -3.12 tools/build_data.py <元データのフォルダー> <出力フォルダー> [mart_ga の CSV] [アンケートの Excel] [mart_user の CSV] [アカウントの対応表]
 
 - 元データ：mart_ga（page_view と first_visit の行が必要。3つ目の引数がなければ、元データのフォルダーの mart_ga.csv）/ mart_user / mart_drop / mart_inspiration / mart_stamp の各CSV、
   対面参加者リスト（イベント参加user_id.txt）、データ連携Excel、アンケート分析用Excel（4つ目の引数がなければ、元データのフォルダーから探す）。mart_user は5つ目の引数で差し替えられる。
-- 作り替えの対応表：期間のあとに作り直したアカウントと元のアカウントの組（new_account_id, old_account_id の CSV）。restore_accounts を参照。
+- アカウントの対応表：アカウントの移行先と、元のアカウントの組（new_account_id, old_account_id の CSV）。restore_accounts を参照。
 - 出力した dash_*.csv を Drive のフォルダーに置くと、GAS がそのまま画面に返す。
 - list_*.csv は、画面の人数や閲覧数を Excel のフィルターで確かめるための明細。画面では読まない。
 - 出力には user_id・account_id・端末ID・メールアドレスを入れない（最後に検査し、あれば止める）。
@@ -168,25 +168,26 @@ def read_survey(path):
     return list(items.values()), answers
 
 
-def restore_accounts(users, remade_file, *tables):
-    """期間のあとに作り替えたアカウントに移った記録を、期間中に使っていたアカウントに戻す（作り替えたアカウントは画面に出さない）。
+def restore_accounts(users, moved_file, *tables):
+    """アカウントの移行で新しいアカウントに移った記録を、期間中に使っていた元のアカウントに戻す（移行先のアカウントは画面に出さない）。
 
     対応表（new_account_id, old_account_id）は ID を含むので、このリポジトリには置かない。ID は完全に一致するものだけをつなぐ。
     """
     by_id = {u["account_id"]: u for u in users}
-    remade = {r["new_account_id"].strip(): r["old_account_id"].strip() for r in read_csv(remade_file)} if remade_file else {}
+    pairs = [(r["new_account_id"].strip(), r["old_account_id"].strip()) for r in read_csv(moved_file)] if moved_file else []
+    moved = dict(pairs)
     late = {a for a, u in by_id.items() if u["created_at"][:10] > DAYS[-1] and not is_true(u["is_operation_member"])}
-    if any(new not in late or old not in by_id or old in late for new, old in remade.items()):
-        raise SystemExit("作り替えの対応表に、期間のあとに登録した新しいアカウントと、それより前のアカウントの組ではない行があります")
+    if len(moved) != len(pairs) or any(new not in by_id or old not in by_id or old in late or old in moved for new, old in pairs):
+        raise SystemExit("アカウントの対応表に、同じ移行先が2回あるか、mart_user にいない、または期間のあとに登録した元のアカウントの行があります")
     for rows, col, name in tables:
         for r in rows:
-            if r[col] in remade:
-                r[col] = remade[r[col]]
+            if r[col] in moved:
+                r[col] = moved[r[col]]
                 if name:
                     r[name] = by_id[r[col]]["account_name"]
     left = {r[col] for rows, col, _ in tables for r in rows} & late
     if left:
-        raise SystemExit(f"期間のあとに登録したアカウントの記録が {len(left)}人分あります。作り替えの対応表（6つ目の引数）に足してください")
+        raise SystemExit(f"期間のあとに登録したアカウントの記録が {len(left)}人分あります。アカウントの対応表（6つ目の引数）に足してください")
 
 
 def spot_name(names, fallback, eid):
@@ -195,7 +196,7 @@ def spot_name(names, fallback, eid):
 
 # ---- 集計 ----
 
-def build(src, out, ga_file, survey_file, user_file, remade_file=None):
+def build(src, out, ga_file, survey_file, user_file, moved_file=None):
     ga_rows = read_csv(ga_file)
     ga_all = [r for r in ga_rows if r["event_name"] == "page_view"]
     visits = [r for r in ga_rows if r["event_name"] == "first_visit" and r["collab_event_name"] == EVENT
@@ -203,7 +204,10 @@ def build(src, out, ga_file, survey_file, user_file, remade_file=None):
     if not visits or not all(r["inflow_category"] for r in visits):
         raise SystemExit(f"{ga_file.name} に first_visit の行がないか、流入の区分が空の行があります。取り出し直してください")
     users, drops, likes, stamps = map(read_csv, (user_file, *(src / f"mart_{n}.csv" for n in ("drop", "inspiration", "stamp"))))
-    restore_accounts(users, remade_file, (drops, "account_id", "account_name"), (likes, "inspiration_account_id", None), (stamps, "action_account_id", None))
+    # ほかのイベントの記録が入ったファイルでも、このイベントの分だけを数える
+    drops, likes, stamps = ([r for r in rows if r[col] == EVENT] for rows, col in (
+        (drops, "post_collab_event_name"), (likes, "inspiration_collab_event_name"), (stamps, "collab_event_name")))
+    restore_accounts(users, moved_file, (drops, "account_id", "account_name"), (likes, "inspiration_account_id", None), (stamps, "action_account_id", None))
     listed = set((src / "イベント参加user_id.txt").read_text(encoding="utf-8-sig").split())
     book = read_xlsx(next(src.glob("*データ連携.xlsx")), {"イベント一覧": {"A", "E"}, "公式認定ユーザー": {"A"}})
     official = {r["A"] for n, r in book["公式認定ユーザー"].items() if n >= 6 and r.get("A")}
