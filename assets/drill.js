@@ -295,16 +295,20 @@
     }
 
     // ---- アンケート・対面参加者 ----
+    const answersOf = (p, item) => p.answers.get(item.survey + item.q) || [];
+    /** 設問1つの、選択肢ごとの人数と割合。list は答えた人で、棒の長さは割合（全員で満杯）。 */
+    const optionBars = (i, list, color) => D.bars(i.options.map((o) => {
+      const chose = list.filter((p) => answersOf(p, i).includes(o));
+      return { label: o, value: chose.length, text: pct(chose.length, list.length), pick: chose.length ? () => openPeople(o, chose, { color }) : null };
+    }), color, "人", list.length);
+    /** 選択肢にない答え（自由記述）。 */
+    const freeText = (i, list) => list.flatMap((p) => answersOf(p, i).filter((a) => !i.options.includes(a)).map((a) =>
+      note("自由記述：", h("button", { type: "button", class: "link", onclick: () => person(p) }, a))));
     /** 特典応募時のアンケート。選択肢を押すと、そう答えた人の一覧になる。 */
     function openSurvey(title, list) {
       push(title, total(list.length, "人"), note("選択肢を押すと、そう答えた人が出ます。複数選択の設問は、合計が人数と一致しません。"),
         links([["回答した人", list.length, "人", () => openPeople(title + "：人", list)]]),
-        PRIZE.map((i) => {
-          const of = (o) => list.filter((p) => (p.answers.get(i.survey + i.q) || []).includes(o));
-          const free = list.flatMap((p) => (p.answers.get(i.survey + i.q) || []).filter((a) => !i.options.includes(a)).map((a) => [p, a]));
-          return block(i.question, D.bars(i.options.map((o) => ({ label: o, value: of(o).length, text: pct(of(o).length, list.length), pick: of(o).length ? () => openPeople(o, of(o)) : null })), "c-access", "人"),
-            free.map(([p, a]) => note("自由記述：", h("button", { type: "button", class: "link", onclick: () => person(p) }, a))));
-        }));
+        PRIZE.map((i) => block(i.question, optionBars(i, list, "c-access"), freeText(i, list))));
     }
     const UNKNOWN = "確認できず";
     function openListed(title, group) {
@@ -318,7 +322,7 @@
         ], list, 0, (r) => push("対面参加者 " + r.no, note(r.group + "、" + r.device + "、" + r.days.map(dayText).join("・")), total(r.pv, "回", "閲覧"), block("使った機能（回）", D.bars(r.funcs.map(([label, value]) => ({ label, value })), "c-access", "回"))))));
     }
 
-    return { all, actions, posts, everyDay, applied, experienced, did, nameOf, dupNote, DUP_NOTE, WHEN, joinedIn, actsIn, members,
+    return { items, answersOf, options: optionBars, freeText, VISIT, DIMS, csvButton, all, actions, posts, everyDay, applied, experienced, did, nameOf, dupNote, DUP_NOTE, WHEN, joinedIn, actsIn, members,
       people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, inflow: openInflow, survey: openSurvey, listed: openListed, range };
   };
 })();

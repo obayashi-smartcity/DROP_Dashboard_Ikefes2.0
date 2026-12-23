@@ -109,10 +109,10 @@
     }));
   }
 
-  /** 横棒の一覧。items = [{ label, note, value, text, pick }]。並び順は呼び出し側で決める。 */
-  function bars(items, color, unit) {
+  /** 横棒の一覧。items = [{ label, note, value, text, pick }]。並び順は呼び出し側で決める。full は棒が満杯になる値（省くと最大値）。 */
+  function bars(items, color, unit, full) {
     if (!items.length) return h("p", { class: "empty-state" }, "この条件に当てはまるデータはありません。期間や条件を変えてください。");
-    const max = Math.max(1, ...items.map((x) => x.value));
+    const max = full || Math.max(1, ...items.map((x) => x.value));
     return h("div", { class: "bars" }, items.map((x) =>
       h("div", { class: "bars-row" + (x.pick ? " is-pick" : ""), title: x.label + "：" + num(x.value) + unit },
         h("div", { class: "bars-label" }, x.label, x.note ? h("small", {}, x.note) : null),

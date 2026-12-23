@@ -25,8 +25,8 @@ WHERE event_date_jp BETWEEN '2026-10-19' AND '2026-10-31'
 ```
 
 - 元データのフォルダーに必要なもの：`mart_ga.csv`、`mart_user.csv`、`mart_drop.csv`、`mart_inspiration.csv`、`mart_stamp.csv`、`イベント参加user_id.txt`、`【イベント用】みんまちDROP_データ連携.xlsx`
-- コマンドで作られるのは17個です。`dash_tableau.csv`、`dash_notes.csv`、`dash_reference.csv` の3個は手書きの表で、コマンドでは作られず、上書きもされません。
-- 合わせて20個を Drive のフォルダーに置くと、約1分で画面に反映されます。
+- コマンドで作られるのは17個です。`dash_tableau.csv`、`dash_notes.csv` の2個は手書きの表で、コマンドでは作られず、上書きもされません。
+- 合わせて19個を Drive のフォルダーに置くと、約1分で画面に反映されます。
 - 実行後に表示される「検算用」の数字で、元データを正しく読めたか確かめられます。
 - 出力先は、git の対象外の場所（`.memo/` など）にしてください。
 
