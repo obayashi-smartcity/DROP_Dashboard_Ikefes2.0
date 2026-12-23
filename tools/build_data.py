@@ -141,7 +141,7 @@ def build(src, out, ga_file):
 
     def write(name, header, rows):
         rows = [list(r) for r in rows]
-        with open(out / f"dash_{name}.csv", "w", encoding="utf-8", newline="") as f:
+        with open(out / f"dash_{name}.csv", "w", encoding="utf-8-sig", newline="") as f:   # BOM 付き（Excel で文字化けしない。GAS は読むときに BOM を除く）
             w = csv.writer(f)
             w.writerow(header)
             w.writerows(rows)
@@ -352,7 +352,7 @@ def verify(out, users, ga_all):
     secret = {u["account_id"] for u in users} | {r["user_id"] for r in ga_all} | {r["user_pseudo_id"] for r in ga_all}
     secret.discard("")
     for p in out.glob("dash_*.csv"):
-        with open(p, encoding="utf-8", newline="") as f:
+        with open(p, encoding="utf-8-sig", newline="") as f:
             for line in csv.reader(f):
                 for cell in line:
                     if cell in secret or re.search(r"[\w.+-]+@[\w-]+\.\w", cell):
