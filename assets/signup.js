@@ -6,6 +6,7 @@
 
   D.start((t, meta) => {
     const rows = t("signup");
+    const X = D.drill(t, meta);
     const ALL = "すべて";
     const kinds = [ALL, ...new Set(rows.map((r) => r.kind))];
     let period = null, kind = ALL;
@@ -15,13 +16,14 @@
       const list = rows.filter((r) => period.has(r.date) && (kind === ALL || r.kind === kind));
       const total = D.sum(list, (r) => r.count);
       const of = (test) => D.sum(list.filter(test), (r) => r.count);
+      const open = (label, test = () => true) => () => X.people(X.range(period) + label + (kind === ALL ? "" : "（" + kind + "）"), X.joinedIn(period).filter((p) => (kind === ALL || p.kind === kind) && test(p)));
       put("kpis",
-        D.metric({ label: "アカウント登録", value: total, unit: "人" }),
-        D.metric({ label: "うち一般の人", value: of((r) => r.kind === "一般"), unit: "人" }),
-        D.metric({ label: "うち建物ホスト", value: of((r) => r.kind === "建物ホスト"), unit: "人" }));
-      put("daily", D.columns({ days: period.days, mainDays: D.mainDaysOf(meta), unit: "人", color: "c-signup", value: (d) => of((r) => r.date === d) }));
+        D.metric({ label: "アカウント登録", value: total, unit: "人", pick: open("アカウント登録") }),
+        D.metric({ label: "うち一般の人", value: of((r) => r.kind === "一般"), unit: "人", pick: open("一般の登録", (p) => p.kind === "一般") }),
+        D.metric({ label: "うち建物ホスト", value: of((r) => r.kind === "建物ホスト"), unit: "人", pick: open("建物ホストの登録", (p) => p.kind === "建物ホスト") }));
+      put("daily", D.columns({ days: period.days, mainDays: D.mainDaysOf(meta), unit: "人", color: "c-signup", value: (d) => of((r) => r.date === d), pick: (d) => open(D.md(d) + "の登録", (p) => p.joined === d)() }));
       const group = (key, order) => [...new Set(list.map((r) => r[key]))].map((v) => ({ label: v, value: of((r) => r[key] === v) }))
-        .sort(order).map((x) => ({ ...x, text: D.pct(x.value, total) }));
+        .sort(order).map((x) => ({ ...x, text: D.pct(x.value, total), pick: open("登録：" + x.label, (p) => p[key] === x.label) }));
       put("gender", D.bars(group("gender", (a, b) => b.value - a.value), "c-signup", "人"));
       put("age", D.bars(group("age", (a, b) => (parseInt(a.label, 10) || 999) - (parseInt(b.label, 10) || 999)), "c-signup", "人"));
     }

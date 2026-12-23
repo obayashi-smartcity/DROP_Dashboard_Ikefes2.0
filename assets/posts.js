@@ -10,10 +10,9 @@
   const formatTime = (at) => D.md(at) + "（" + "日月火水木金土"[new Date(at.slice(0, 10) + "T00:00:00Z").getUTCDay()] + "） " + at.slice(11, 16);
   const normalize = (v) => String(v).normalize("NFKC").toLowerCase();
 
-  /** 画像。http(s) 以外の URL は使わない。 */
-  function photo(url, alt, cls) {
-    return /^https?:\/\//.test(url) ? h("img", { src: url, alt, class: cls, loading: "lazy", onerror: (e) => e.target.classList.add("is-broken") }) : null;
-  }
+  const { photo } = D;
+  let X = null;
+  const author = (p) => (p.who ? X.nameOf(p.who, p.account) : p.account);
   const facts = (p) => h("span", { class: "post-facts" }, h("span", {}, "いいね！ ", h("strong", {}, num(p.likes))), h("span", {}, "閲覧 ", h("strong", {}, num(p.pv))));
 
   const dateTime = (p) => h("time", {}, p.when);
@@ -22,7 +21,7 @@
   function card(p) {
     return h("button", { type: "button", class: "post", title: "写真を大きく表示", onclick: () => openPost(p) },
       h("span", { class: "post-media" }, photo(p.thumb, "", "post-photo")),
-      h("span", { class: "post-body" }, h("strong", {}, p.account), dateTime(p),
+      h("span", { class: "post-body" }, h("strong", {}, author(p)), dateTime(p),
         h("span", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x))), facts(p)));
   }
 
@@ -31,7 +30,8 @@
     const image = photo(p.image, p.account + "の投稿写真", "") || photo(p.thumb, p.account + "の投稿写真", "");
     if (image) image.onerror = () => { image.onerror = null; image.src = p.thumb; };
     put("post-dialog-body", h("div", { class: "post-dialog-media" }, image),
-      h("div", { class: "post-dialog-text" }, h("strong", {}, p.account), dateTime(p), text(p), p.spot ? h("p", { class: "post-spot" }, p.spot) : null, facts(p)));
+      h("div", { class: "post-dialog-text" }, h("strong", {}, author(p)), dateTime(p), text(p), p.spot ? h("p", { class: "post-spot" }, p.spot) : null, facts(p),
+        p.who ? h("button", { type: "button", class: "btn", onclick: () => { document.getElementById("post-dialog").close(); X.person(p.who); } }, "この人のまとめを見る") : null));
     document.getElementById("post-dialog").showModal();
   }
 
@@ -57,8 +57,9 @@
   }
 
   D.start((t, meta) => {
+    X = D.drill(t, meta);
     const all = t("posts").map((p) => ({
-      ...p, account: String(p.account), phrases: String(p.text).split("\t"), day: String(p.at).slice(0, 10), when: formatTime(String(p.at)),
+      ...p, who: X.posts.get(p.no).who, account: String(p.account), phrases: String(p.text).split("\t"), day: String(p.at).slice(0, 10), when: formatTime(String(p.at)),
       search: normalize([p.text, p.account, p.spot].join("\t")),
     }));
     const dialog = document.getElementById("post-dialog");
@@ -69,10 +70,10 @@
     let period = null, kind = kinds[0], sort = 0, shown = PAGE_SIZE;
 
     put("kpis",
-      D.metric({ label: "投稿", value: meta.posts, unit: "件" }),
-      D.metric({ label: "投稿した人", value: meta.posters, unit: "人" }),
-      D.metric({ label: "今年の投稿へのいいね！", value: meta.likes, unit: "件" }));
-    put("hidden-note", "非公開の投稿 " + num(meta.posts_hidden) + "件は、件数にだけ含め、地図と一覧には出していません。");
+      D.metric({ label: "投稿", value: meta.posts, unit: "件", pick: () => X.acts("投稿", "投稿", X.actsIn("投稿", X.everyDay)) }),
+      D.metric({ label: "投稿した人", value: meta.posters, unit: "人", pick: () => X.people("投稿した人", X.all.filter((p) => p.acts["投稿"].length), { color: "c-post" }) }),
+      D.metric({ label: "今年の投稿へのいいね！", value: meta.likes, unit: "件", pick: () => X.acts("今年の投稿へのいいね！", "いいね！", X.actsIn("いいね！", X.everyDay)) }));
+    put("hidden-note", "非公開の投稿 " + num(meta.posts_hidden) + "件は、件数にだけ含め、地図と一覧には出していません。" + X.DUP_NOTE);
 
     const choice = (items, current, pick) => items.map((label, i) =>
       h("button", { type: "button", class: "btn", "aria-pressed": String(current(label, i)), onclick: () => { pick(label, i); shown = PAGE_SIZE; render(); } }, label));

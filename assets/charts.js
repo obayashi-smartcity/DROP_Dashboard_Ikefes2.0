@@ -74,8 +74,14 @@
 
   // ---- 部品 ----
 
+  /** 押せる部品に重ねる透明なボタン。pick がなければ何も置かない。 */
+  const hit = (pick, label) => (pick ? h("button", { type: "button", class: "hit", "aria-label": label + "の内訳を開く", onclick: pick }) : null);
+
+  /** 画像。http(s) 以外の URL は使わない。 */
+  const photo = (url, alt, cls) => (/^https?:\/\//.test(url) ? h("img", { src: url, alt, class: cls, loading: "lazy", onerror: (e) => e.target.classList.add("is-broken") }) : null);
+
   /** 数字のタイル。target があれば達成率の棒を付ける。 */
-  function metric({ label, value, unit, sub, target, color, href }) {
+  function metric({ label, value, unit, sub, target, color, pick }) {
     const body = [
       h("span", { class: "metric-label" }, label),
       h("strong", { class: "metric-value" }, num(value)),
@@ -85,32 +91,34 @@
       target ? h("span", { class: "metric-sub" }, "目標 " + num(target) + " の " + pct(value, target)) : null,
       sub ? h("span", { class: "metric-sub" }, sub) : null,
     ];
-    return href ? h("a", { class: "metric", href }, body) : h("div", { class: "metric" }, body);
+    return h("div", { class: "metric" + (pick ? " is-pick" : "") }, body, hit(pick, label + " " + num(value) + unit));
   }
 
-  /** 日別の縦棒。days は日付の配列、value(日付) は値。値は棒の上に直接書く。 */
-  function columns({ days, value, unit, color, mainDays = [], small }) {
+  /** 日別の縦棒。days は日付の配列、value(日付) は値。値は棒の上に直接書く。pick(日付) は押したときの動き。 */
+  function columns({ days, value, unit, color, mainDays = [], small, pick }) {
     const values = days.map(value);
     const max = Math.max(1, ...values);
     return h("ol", { class: "columns" + (small ? " is-small" : "") }, days.map((d, i) => {
       const main = mainDays.includes(d);
-      return h("li", { class: "column" + (main ? " is-main" : ""), title: md(d) + "（" + weekday(d) + "）" + (main ? " 開催日" : "") + "：" + num(values[i]) + unit },
+      return h("li", { class: "column" + (main ? " is-main" : "") + (pick && values[i] ? " is-pick" : ""), title: md(d) + "（" + weekday(d) + "）" + (main ? " 開催日" : "") + "：" + num(values[i]) + unit },
         h("span", { class: "column-plot" },
           h("span", { class: "column-value" + (values[i] ? "" : " is-zero") }, num(values[i])),
           h("span", { class: "column-bar " + color, style: "height:" + (values[i] / max) * 100 + "%" })),
-        h("span", { class: "column-label" }, md(d), h("small", {}, weekday(d))));
+        h("span", { class: "column-label" }, md(d), h("small", {}, weekday(d))),
+        hit(pick && values[i] ? () => pick(d) : null, md(d) + " " + num(values[i]) + unit));
     }));
   }
 
-  /** 横棒の一覧。items = [{ label, note, value, text }]。並び順は呼び出し側で決める。 */
+  /** 横棒の一覧。items = [{ label, note, value, text, pick }]。並び順は呼び出し側で決める。 */
   function bars(items, color, unit) {
     if (!items.length) return h("p", { class: "empty-state" }, "この条件に当てはまるデータはありません。期間や条件を変えてください。");
     const max = Math.max(1, ...items.map((x) => x.value));
     return h("div", { class: "bars" }, items.map((x) =>
-      h("div", { class: "bars-row", title: x.label + "：" + num(x.value) + unit },
+      h("div", { class: "bars-row" + (x.pick ? " is-pick" : ""), title: x.label + "：" + num(x.value) + unit },
         h("div", { class: "bars-label" }, x.label, x.note ? h("small", {}, x.note) : null),
         h("div", { class: "bar-track" }, h("span", { class: "bar-seg " + color, style: "width:" + (x.value / max) * 100 + "%" })),
-        h("div", { class: "bars-value" }, h("strong", {}, num(x.value)), unit, x.text ? h("small", {}, x.text) : null))));
+        h("div", { class: "bars-value" }, h("strong", {}, num(x.value)), unit, x.text ? h("small", {}, x.text) : null),
+        hit(x.pick, x.label + " " + num(x.value) + unit))));
   }
 
   /** 割合のドーナツ。中央に割合、下に人数を書く。 */
@@ -128,12 +136,13 @@
       h("p", {}, label, h("small", {}, num(value) + " / " + num(total) + "人")));
   }
 
-  /** 表。columns = [{ label, cell(row), left }]。limit を超える分は、ボタンで全部出す。 */
-  function table(cols, rows, limit) {
+  /** 表。columns = [{ label, cell(row), left }]。limit を超える分は、ボタンで全部出す。pick(row) があれば行を押せる。 */
+  function table(cols, rows, limit, pick) {
     if (!rows.length) return h("p", { class: "empty-state" }, "この条件に当てはまるデータはありません。期間や条件を変えてください。");
     const body = h("tbody");
     const fill = (list) => body.replaceChildren(...list.map((r, i) =>
-      h("tr", {}, cols.map((c, j) => h(j ? "td" : "th", { class: c.left ? "is-left" : null, scope: j ? null : "row" }, c.cell(r, i))))));
+      h("tr", pick ? { class: "is-pick", onclick: () => pick(r) } : {}, cols.map((c, j) => h(j ? "td" : "th", { class: c.left ? "is-left" : null, scope: j ? null : "row" },
+        pick && !j ? h("button", { type: "button", class: "link" }, c.cell(r, i)) : c.cell(r, i))))));
     fill(limit ? rows.slice(0, limit) : rows);
     const scroll = h("div", { class: "table-scroll" }, h("table", { class: "data-table" },
       h("thead", {}, h("tr", {}, cols.map((c) => h("th", { class: c.left ? "is-left" : null, scope: "col" }, c.label)))), body));
@@ -145,5 +154,5 @@
   const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes.flat());
   const mainDaysOf = (meta) => String(meta.event_days).split("|");
 
-  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, metric, columns, bars, donut, table, put, mainDaysOf });
+  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, bars, donut, table, put, mainDaysOf });
 })();

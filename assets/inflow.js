@@ -8,6 +8,7 @@
 
   D.start((t, meta) => {
     const rows = t("inflow");
+    const X = D.drill(t, meta);
     const count = (list) => D.sum(list, (r) => r.users);
     /** 同じ値の行をまとめ、人数の多い順に並べる */
     const groupBy = (list, keyOf) => {
@@ -16,7 +17,7 @@
       return [...m.values()].sort((a, b) => b.users - a.users);
     };
     const kinds = [ALL, ...groupBy(rows.filter((r) => r.category !== DUPLICATE), (r) => r.category).map((r) => r.category)];
-    let list = [], kind = ALL;
+    let list = [], kind = ALL, period = null;
 
     function renderSources() {
       put("source-kinds", kinds.map((k) => h("button", { type: "button", class: "btn", "aria-pressed": String(k === kind), onclick: () => { kind = k; renderSources(); } }, k)));
@@ -24,17 +25,19 @@
         { label: "流入元", cell: (r) => r.source || "（説明なし）" },
         { label: "種類", left: true, cell: (r) => r.category },
         { label: "人数", cell: (r) => h("strong", {}, num(r.users)) },
-      ], groupBy(list.filter((r) => kind === ALL || r.category === kind), (r) => r.category + "\n" + r.source), 15));
+      ], groupBy(list.filter((r) => kind === ALL || r.category === kind), (r) => r.category + "\n" + r.source), 15, (r) => X.inflow(period, r.category, r.source)));
     }
 
     D.periodFilter(document.getElementById("filter"), meta, (p) => {
+      period = p;
       const inPeriod = rows.filter((r) => p.has(r.date));
       list = inPeriod.filter((r) => r.category !== DUPLICATE);
       const total = count(list);
       put("total", num(total) + "人");
       put("duplicate", "別タブで開いて重複した " + num(count(inPeriod) - total) + "人は除いています。");
-      put("daily", D.columns({ days: p.days, mainDays: D.mainDaysOf(meta), unit: "人", color: "c-access", value: (d) => count(list.filter((r) => r.date === d)) }));
-      put("groups", D.bars(groupBy(list, (r) => r.category).map((r) => ({ label: r.category, value: r.users, text: D.pct(r.users, total) })), "c-access", "人"));
+      put("daily", D.columns({ days: p.days, mainDays: D.mainDaysOf(meta), unit: "人", color: "c-access", value: (d) => count(list.filter((r) => r.date === d)),
+        pick: (d) => X.inflow({ from: d, to: d, days: [d], has: (x) => x === d }) }));
+      put("groups", D.bars(groupBy(list, (r) => r.category).map((r) => ({ label: r.category, value: r.users, text: D.pct(r.users, total), pick: () => X.inflow(p, r.category) })), "c-access", "人"));
       renderSources();
     });
   });
