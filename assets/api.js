@@ -13,6 +13,7 @@
 
   const PAGES = [
     { file: "index.html", label: "Summary", icon: "M4 19V9m5 10V5m5 14v-7m5 7V3" },
+    { file: "funnel.html", label: "ファネル", icon: "M4 5h16l-6 7.5V19l-4 1.5v-8z" },
     { file: "usage.html", label: "ページ利用", icon: "M4 5h16v14H4zM4 9h16M9 9v10" },
     { file: "inflow.html", label: "流入分析", icon: "M12 3v9m-3.5-3.5L12 12l3.5-3.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" },
     { file: "signup.html", label: "アカウント登録", icon: "M12 4.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2M5 20c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4" },
@@ -145,7 +146,8 @@
     layout.querySelector(".main-column").append(main);
     main.prepend(
       h("section", { class: "intro" },
-        h("div", {}, h("p", { class: "eyebrow" }, EVENT_NAME), h("h1", {}, page.file === "index.html" ? "利用状況サマリー" : page.label)),
+        h("div", {}, h("p", { class: "eyebrow" }, EVENT_NAME), h("h1", {}, page.file === "index.html" ? "利用状況サマリー" : page.label),
+          h("p", { class: "intro-hint" }, "数字・グラフ・表の行を押すと、内訳や一覧が開きます。")),
         h("p", { class: "period", id: "period" })),
       h("p", { class: "load-message is-loading", id: "load-message" }, "データを読み込んでいます…"));
     main.append(h("footer", { class: "page-footer", id: "page-footer" }));

@@ -11,20 +11,24 @@
     const days = D.daysOf(meta);
     const mainDays = D.mainDaysOf(meta);
     const all = { has: () => true };
+    const X = D.drill(t, meta);
+    const acts = (type, title = type) => () => X.acts(title, type, X.actsIn(type, X.everyDay));
+    const whoDid = (type, title) => () => X.people(title, X.all.filter((p) => p.acts[type].length), { color: type === "投稿" ? "c-post" : "c-stamp" });
 
     put("kpis",
-      D.metric({ label: "利用者", value: users.count("all", "all", all), unit: "人", target: target.access, color: "c-access", href: "usage.html" }),
-      D.metric({ label: "アカウント登録", value: meta.signup, unit: "人", target: target.signup, color: "c-signup", href: "signup.html" }),
-      D.metric({ label: "投稿した人", value: meta.posters, unit: "人", target: target.poster, color: "c-post", sub: "投稿 " + num(meta.posts) + "件", href: "posts.html" }),
-      D.metric({ label: "スタンプを押した人", value: meta.stampers, unit: "人", target: target.stamp, color: "c-stamp", sub: "スタンプ " + num(meta.stamps) + "件", href: "stamps.html" }),
-      D.metric({ label: "今年の投稿へのいいね！", value: meta.likes, unit: "件", target: target.like, color: "c-post", href: "posts.html" }));
+      D.metric({ label: "利用者", value: users.count("all", "all", all), unit: "人", target: target.access, color: "c-access", pick: () => X.users() }),
+      D.metric({ label: "アカウント登録", value: meta.signup, unit: "人", target: target.signup, color: "c-signup", pick: () => X.people("アカウント登録", X.joinedIn(X.everyDay)) }),
+      D.metric({ label: "投稿した人", value: meta.posters, unit: "人", target: target.poster, color: "c-post", sub: "投稿 " + num(meta.posts) + "件", pick: whoDid("投稿", "投稿した人") }),
+      D.metric({ label: "スタンプを押した人", value: meta.stampers, unit: "人", target: target.stamp, color: "c-stamp", sub: "スタンプ " + num(meta.stamps) + "件", pick: whoDid("スタンプ", "スタンプを押した人") }),
+      D.metric({ label: "今年の投稿へのいいね！", value: meta.likes, unit: "件", target: target.like, color: "c-post", pick: acts("いいね！", "今年の投稿へのいいね！") }));
 
-    put("trend-users", D.columns({ days, mainDays, unit: "人", color: "c-access", value: (d) => users.count("all", "all", D.oneDay(d)) }));
+    put("trend-users", D.columns({ days, mainDays, unit: "人", color: "c-access", value: (d) => users.count("all", "all", D.oneDay(d)), pick: X.day }));
     const small = [["アカウント登録", "signup", "人", "c-signup"], ["投稿", "posts", "件", "c-post"],
       ["スタンプ", "stamps", "件", "c-stamp"], ["いいね！", "likes", "件", "c-post"]];
     put("trend-actions", small.map(([label, key, unit, color]) =>
       h("div", { class: "mini" }, h("h3", {}, label, h("small", {}, unit)),
-        D.columns({ days, mainDays, unit, color, small: true, value: (d) => (daily.get(d) || {})[key] || 0 }))));
+        D.columns({ days, mainDays, unit, color, small: true, value: (d) => (daily.get(d) || {})[key] || 0,
+          pick: (d) => { const p = D.oneDay(d); if (key === "signup") X.people(D.md(d) + "のアカウント登録", X.joinedIn(p)); else X.acts(D.md(d) + "の" + label, label, X.actsIn(label, p)); } }))));
 
     put("tableau", D.table([
       { label: "項目", cell: (r) => r.item },

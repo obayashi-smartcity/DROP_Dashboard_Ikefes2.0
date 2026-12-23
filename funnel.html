@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f2">
+  <meta name="robots" content="noindex, nofollow">
+  <title>ファネル | イケフェス大阪2026 ダッシュボード</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23167457%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/dashboard.css">
+  <script src="config.js" defer></script>
+  <script src="assets/api.js" defer></script>
+  <script src="assets/charts.js" defer></script>
+  <script src="assets/drill.js" defer></script>
+  <script src="assets/funnel.js" defer></script>
+</head>
+<body class="is-pending">
+  <main class="page">
+    <div class="filter filter-funnel">
+      <div class="seg" id="scope" role="group" aria-label="会員の範囲"></div>
+      <div class="seg" id="host" role="group" aria-label="建物ホスト"></div>
+    </div>
+    <section class="section">
+      <div class="section-heading"><h2>富山との比較 <small id="scope-text"></small></h2></div>
+      <div class="section-body">
+        <div id="stages"></div>
+        <p class="note" id="rate-note"></p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>新規・既存と、建物ホストの内訳</h2></div>
+      <div class="section-body">
+        <div id="split"></div>
+        <p class="note">新規は、イケフェスをきっかけに期間中に登録した人です。既存は、期間の前に登録した人です。別の流入は、期間中に中之島などのほかのイベントから登録した人で、登録者の数には入りません。登録日不明は、登録日の記録がないか、記録が行動より後の日付になっている人です。<br>ログインせずに見ていた既存の会員は見分けられないため、実際の既存はこの数より多い可能性があります。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>投稿・スタンプと、特典への応募</h2></div>
+      <div class="section-body">
+        <div id="prize"></div>
+        <p class="note">特典に応募した人は、応募のときのアンケートに答えた人です。</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
