@@ -329,7 +329,7 @@
         ["使った機能", (r) => r.funcs.map(([k, n]) => k + " " + n).join("、")], ["登録", () => UNKNOWN], ["スタンプ", () => UNKNOWN], ["投稿", () => UNKNOWN]];
       push(title, total(list.length, "人"), note("リストの人はアカウントとつながらないため、名前はなく、登録・スタンプ・投稿をしたかどうかは確認できません。"),
         block("", head("1人ごとの利用", csvButton(title, cols, list)), D.table([
-          { label: "番号", cell: (r) => r.no }, ...(group ? [] : [{ label: "区分", left: true, cell: (r) => r.group }]), { label: "閲覧した日", left: true, cell: (r) => r.days.map(md).join("、") }, { label: "閲覧数", cell: (r) => num(r.pv) }, { label: "訪問回数", cell: (r) => num(r.sessions) },
+          { label: "番号", cell: (r) => r.no }, ...(group ? [] : [{ label: "区分", left: true, cell: (r) => r.group }]), { label: "端末", left: true, cell: (r) => r.device }, { label: "閲覧した日", left: true, cell: (r) => r.days.map(md).join("、") }, { label: "閲覧数", cell: (r) => num(r.pv) }, { label: "訪問回数", cell: (r) => num(r.sessions) },
           { label: "スポット", cell: (r) => num(r.spots) }, { label: "登録・スタンプ・投稿", cell: () => h("span", { class: "zero" }, UNKNOWN) },
         ], list, 0, (r) => push("対面参加者 " + r.no, note(r.group + "、" + r.device + "、" + r.days.map(dayText).join("・")), total(r.pv, "回", "閲覧"), block("使った機能（回）", D.bars(r.funcs.map(([label, value]) => ({ label, value })), "c-access", "回"))))));
     }
