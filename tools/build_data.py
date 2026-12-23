@@ -1,11 +1,13 @@
 """ダッシュボード表示用の小さい集計CSV（dash_*.csv）を作る。
 
 使い方（Python 3.12。追加のインストールは不要）：
-    py -3.12 tools/build_data.py <元データのフォルダー> <出力フォルダー> [mart_ga の CSV] [アンケートの Excel]
+    py -3.12 tools/build_data.py <元データのフォルダー> <出力フォルダー> [mart_ga の CSV] [アンケートの Excel] [mart_user の CSV] [アカウントの対応表]
 
 - 元データ：mart_ga（page_view と first_visit の行が必要。3つ目の引数がなければ、元データのフォルダーの mart_ga.csv）/ mart_user / mart_drop / mart_inspiration / mart_stamp の各CSV、
-  対面参加者リスト（イベント参加user_id.txt）、データ連携Excel、アンケート分析用Excel（4つ目の引数がなければ、元データのフォルダーから探す）。
+  対面参加者リスト（イベント参加user_id.txt）、データ連携Excel、アンケート分析用Excel（4つ目の引数がなければ、元データのフォルダーから探す）。mart_user は5つ目の引数で差し替えられる。
+- アカウントの対応表：アカウントの移行先と、元のアカウントの組（new_account_id, old_account_id の CSV）。restore_accounts を参照。
 - 出力した dash_*.csv を Drive のフォルダーに置くと、GAS がそのまま画面に返す。
+- list_*.csv は、画面の人数や閲覧数を Excel のフィルターで確かめるための明細。画面では読まない。
 - 出力には user_id・account_id・端末ID・メールアドレスを入れない（最後に検査し、あれば止める）。
 - ニックネームは、投稿一覧（dash_posts.csv）の account 列と、会員の一覧（dash_people.csv）の name 列にだけ入れる。
   会員は連番 p で表し、ほかの表とは p でつなぐ（元のIDには戻せない）。
@@ -23,7 +25,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import mean, median
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 EVENT = "ikefes-2026"
 START, END = date(2026, 10, 19), date(2026, 10, 31)
@@ -117,7 +119,28 @@ def func_of(path, query):
     return "その他"
 
 
+NOT_MAP = "埋め込みMAP以外"
+YODOYABASHI_QUESTION = "日本生命淀屋橋ビル"   # 特典応募時の「案内や体験に参加しましたか」
 DUPLICATE = "集計対象外（重複）"   # 同じ人が別タブで2回目の新規として数えられた分（dbt の流入分類ルール）
+
+
+def landing_of(r, spot):
+    """最初に開いたページ（着地先）の区分と名前。r は first_visit の行。
+
+    投稿の詳細やマイページは、ページ名に投稿の文章が入る（非公開の投稿もありうる）ので、ページの種類だけにする。
+    """
+    u = urlsplit(r["page_location"])
+    query = u.query.replace("&amp;", "&")
+    func = func_of(u.path, query)
+    eid = r["event_id_extracted_from_page_location"] or (parse_qs(query).get("event_id") or [""])[0].upper()   # URL に小文字で書かれた event_id は、元の列では空になっている
+    if func == "埋め込みMAP利用":
+        return ("スポットの詳細ページからのリンク", f"埋め込みMAP：{spot(eid)}") if eid else ("埋め込みMAPそのもの", "埋め込みMAPそのもの")
+    if func == "スポット閲覧" and eid:
+        return NOT_MAP, f"スポット詳細：{spot(eid)}"
+    kind = r["page_location_display_page_name_grop"]
+    if kind in ("DROPS詳細", "マイページ"):
+        return NOT_MAP, kind
+    return NOT_MAP, re.split(r"\s[|｜]\s", r["page_location_display_page_name"])[0].replace(f"({EVENT})", "").strip() or "その他"
 
 
 def read_survey(path):
@@ -145,20 +168,46 @@ def read_survey(path):
     return list(items.values()), answers
 
 
+def restore_accounts(users, moved_file, *tables):
+    """アカウントの移行で新しいアカウントに移った記録を、期間中に使っていた元のアカウントに戻す（移行先のアカウントは画面に出さない）。
+
+    対応表（new_account_id, old_account_id）は ID を含むので、このリポジトリには置かない。ID は完全に一致するものだけをつなぐ。
+    """
+    by_id = {u["account_id"]: u for u in users}
+    pairs = [(r["new_account_id"].strip(), r["old_account_id"].strip()) for r in read_csv(moved_file)] if moved_file else []
+    moved = dict(pairs)
+    late = {a for a, u in by_id.items() if u["created_at"][:10] > DAYS[-1] and not is_true(u["is_operation_member"])}
+    if len(moved) != len(pairs) or any(new not in by_id or old not in by_id or old in late or old in moved for new, old in pairs):
+        raise SystemExit("アカウントの対応表に、同じ移行先が2回あるか、mart_user にいない、または期間のあとに登録した元のアカウントの行があります")
+    for rows, col, name in tables:
+        for r in rows:
+            if r[col] in moved:
+                r[col] = moved[r[col]]
+                if name:
+                    r[name] = by_id[r[col]]["account_name"]
+    left = {r[col] for rows, col, _ in tables for r in rows} & late
+    if left:
+        raise SystemExit(f"期間のあとに登録したアカウントの記録が {len(left)}人分あります。アカウントの対応表（6つ目の引数）に足してください")
+
+
 def spot_name(names, fallback, eid):
     return names.get(eid) or fallback.get(eid) or "（名称不明）"
 
 
 # ---- 集計 ----
 
-def build(src, out, ga_file, survey_file):
+def build(src, out, ga_file, survey_file, user_file, moved_file=None):
     ga_rows = read_csv(ga_file)
     ga_all = [r for r in ga_rows if r["event_name"] == "page_view"]
     visits = [r for r in ga_rows if r["event_name"] == "first_visit" and r["collab_event_name"] == EVENT
               and r["event_date_jp"] in BIT and not is_true(r["is_operation_member"])]
     if not visits or not all(r["inflow_category"] for r in visits):
         raise SystemExit(f"{ga_file.name} に first_visit の行がないか、流入の区分が空の行があります。取り出し直してください")
-    users, drops, likes, stamps = (read_csv(src / f"mart_{n}.csv") for n in ("user", "drop", "inspiration", "stamp"))
+    users, drops, likes, stamps = map(read_csv, (user_file, *(src / f"mart_{n}.csv" for n in ("drop", "inspiration", "stamp"))))
+    # ほかのイベントの記録が入ったファイルでも、このイベントの分だけを数える
+    drops, likes, stamps = ([r for r in rows if r[col] == EVENT] for rows, col in (
+        (drops, "post_collab_event_name"), (likes, "inspiration_collab_event_name"), (stamps, "collab_event_name")))
+    restore_accounts(users, moved_file, (drops, "account_id", "account_name"), (likes, "inspiration_account_id", None), (stamps, "action_account_id", None))
     listed = set((src / "イベント参加user_id.txt").read_text(encoding="utf-8-sig").split())
     book = read_xlsx(next(src.glob("*データ連携.xlsx")), {"イベント一覧": {"A", "E"}, "公式認定ユーザー": {"A"}})
     official = {r["A"] for n, r in book["公式認定ユーザー"].items() if n >= 6 and r.get("A")}
@@ -168,13 +217,13 @@ def build(src, out, ga_file, survey_file):
 
     written = {}
 
-    def write(name, header, rows):
+    def write(name, header, rows, prefix="dash_"):
         rows = [list(r) for r in rows]
-        with open(out / f"dash_{name}.csv", "w", encoding="utf-8-sig", newline="") as f:   # BOM 付き（Excel で文字化けしない。GAS は読むときに BOM を除く）
+        with open(out / f"{prefix}{name}.csv", "w", encoding="utf-8-sig", newline="") as f:   # BOM 付き（Excel で文字化けしない。GAS は読むときに BOM を除く）
             w = csv.writer(f)
             w.writerow(header)
             w.writerows(rows)
-        written[name] = len(rows)
+        written[prefix + name] = len(rows)
 
     # --- ページ閲覧の下ごしらえ ---
     for r in ga_all:
@@ -202,7 +251,16 @@ def build(src, out, ga_file, survey_file):
     masks = defaultdict(lambda: defaultdict(int))
     pv = Counter()
 
+    # 流入（first_visit。1端末1回。区分は dbt で付いた値をそのまま使う）
+    first = {}
+    for r in sorted(visits, key=lambda r: to_time(r["event_date_time_jp"])):
+        first.setdefault(r["user_pseudo_id"], r)
+    # 埋め込みMAPから別タブで開き、同じ人がもう1台の端末として記録された分。人数には入れず、閲覧数には入れる
+    twice = {d for d, r in first.items() if r["inflow_category"] == DUPLICATE}
+
     def seen(dim, key, r):
+        if r["user_pseudo_id"] in twice:
+            return
         masks[(dim, key)][r["user_pseudo_id"]] |= BIT[r["event_date_jp"]]
 
     logged_in = {r["user_pseudo_id"] for r in pub if r["account_id"]}
@@ -223,12 +281,13 @@ def build(src, out, ga_file, survey_file):
     # pv：1行＝1項目。日付の列に、その日の閲覧数
     write("pv", ["dim", "key", *DAYS], [(dim, key, *(pv[(dim, key, d)] for d in DAYS)) for dim, key in dict.fromkeys(k[:2] for k in pv)])
 
-    # --- 流入（first_visit。1端末1回。区分は dbt で付いた値をそのまま使う） ---
-    first = {}
-    for r in sorted(visits, key=lambda r: to_time(r["event_date_time_jp"])):
-        first.setdefault(r["user_pseudo_id"], r)
-    write("inflow", ["date", "category", "source", "users"],
-          [(*k, n) for k, n in sorted(Counter((r["event_date_jp"], r["inflow_category"], r["source_description"]) for r in first.values()).items())])
+    # --- 流入 ---
+    for r in first.values():
+        r["entry"], r["landing"] = landing_of(r, lambda eid: spot_name(names, fallback, eid))
+    write("inflow", ["date", "category", "source", "entry", "landing", "users"],
+          [(*k, n) for k, n in sorted(Counter(tuple(r[c] for c in ("event_date_jp", "inflow_category", "source_description", "entry", "landing")) for r in first.values()).items())])
+    write_devices(lambda name, *rest: write(name, *rest, prefix="list_"), pub, first, twice, logged_in,
+                  lambda r: spot_name(names, fallback, r["eid"]) if r["eid"] else "")
 
     # --- 日別の件数（利用者以外） ---
     day_of = lambda v: v[:10]
@@ -314,7 +373,15 @@ def build(src, out, ga_file, survey_file):
     general = {u for u, p in people.items() if p["kind"] == "一般"}
     known = {u for u in general if not people[u]["map_only"]}
     others = {u for u in known - listed if people[u]["main"]}
-    groups = [[people[u] for u in g] for g in (phone, others)]
+    dup_uid = {u for u in people if {r["user_pseudo_id"] for r in by[u]} <= twice}   # 重複の端末だけの人
+    groups = [[people[u] for u in g] for g in (listed & set(people), others - dup_uid)]   # 列名の phone は前の版の名残。中身は対面参加者リストの全員
+
+    # 比較の明細（1行＝1人）。この表を絞り込むと、下の compare と同じ数字になる
+    funcs = [f for f, _ in Counter(r["func"] for r in ga).most_common()]
+    write("compare", ["番号", "グループ", "重複", "閲覧数", "訪問回数", "見たスポット数", "利用した日数", "1ページだけ", "ログイン", *funcs],
+          [(i, g, "重複" if u in dup_uid else "", p["pv"], p["sessions"], p["spots"], p["days"], "はい" if p["pv"] == 1 else "", "あり" if p["acc"] else "なし", *(p["func"][f] for f in funcs))
+           for i, (g, u, p) in enumerate(((g, u, people[u]) for g, us in (("対面参加者", listed & set(people)), ("それ以外の人", others)) for u in sorted(us, key=lambda u: (by[u][0]["t"], u))), 1)],
+          prefix="list_")
 
     # format が share の行は人数（画面側で「人数」の行で割る）。num は1人あたりの値
     count = lambda test: lambda g: sum(map(test, g))
@@ -336,19 +403,26 @@ def build(src, out, ga_file, survey_file):
     items, answers = read_survey(survey_file)
     answers = [a for a in answers if a[0] not in op_acc]
     write("survey_items", ["survey", "q", "question", "type", "options"], [(*i[:4], "\t".join(i[4])) for i in items])
-    people_no = write_people(write, users, drops_pub, stamps_pub, likes_now, joined, pub, first, answers, visible, kind_acc, age,
+    people_no = write_people(write, users, drops_pub, stamps_pub, likes_now, joined, pub, first, items, answers, visible, kind_acc, age,
                              lambda eid, name="": spot_name(names, {**fallback, eid: fallback.get(eid) or name}, eid) if eid else "")
-    write("survey", ["p", "survey", "q", "answer"], [(people_no[a], *rest) for a, *rest in answers])
+    # question から後ろは、CSV を直接絞り込むための列
+    text = {(i[0], i[1]): i[2] for i in items}
+    write("survey", ["p", "survey", "q", "answer", "question", "kind", "when", "gender", "age", "yodoyabashi"],
+          [(people_no[a]["p"], kind, q, v, text[kind, q], *(people_no[a][c] for c in ("kind", "when", "gender", "age", "yodoyabashi"))) for a, kind, q, v in answers])
     # 対面参加者リストの人。アカウントとつながらないので、名前はなく、登録・投稿・スタンプは確かめられない
     label = lambda u: "PCだけで1ページ閲覧" if u in pc_only else "10/21にアクセス" if u in test_qr else "スマホで閲覧"
     seen_listed = sorted((u for u in listed if u in people), key=lambda u: (label(u) != "スマホで閲覧", label(u), -people[u]["pv"], by[u][0]["t"]))
     write("listed_people", ["no", "group", "device", "dates", "pv", "sessions", "spots", "funcs"],
           [(i, label(u), "・".join(sorted(DEVICE.get(d, "その他") for d in people[u]["dev"])), " ".join(sorted({r["event_date_jp"] for r in by[u]})),
             people[u]["pv"], people[u]["sessions"], people[u]["spots"], pack(people[u]["func"])) for i, u in enumerate(seen_listed, 1)])
+    # その人の動き（1行＝1回の閲覧）。no は listed_people と同じ番号
+    write("listed_log", ["no", "at", "device", "func", "page", "source"],
+          [(i, r["t"].strftime("%Y-%m-%d %H:%M:%S"), DEVICE.get(r["category"], "その他"), r["func"], landing_of(r, lambda eid: spot_name(names, fallback, eid))[1], r["source_description"].strip())
+           for i, u in enumerate(seen_listed, 1) for r in sorted(by[u], key=lambda r: r["t"])])
 
     # --- そのほか ---
     total = {"start": DAYS[0], "end": DAYS[-1], "event_days": "|".join(sorted(MAIN_DAYS)),
-             "data_at": datetime.fromtimestamp(min(p.stat().st_mtime for p in (ga_file, src / "mart_user.csv"))).strftime("%Y-%m-%d %H:%M"),   # 一番古い元データの日時
+             "data_at": datetime.fromtimestamp(min(p.stat().st_mtime for p in (ga_file, user_file, *(src / f"mart_{n}.csv" for n in ("drop", "inspiration", "stamp"))))).strftime("%Y-%m-%d %H:%M"),   # 一番古い元データの日時
              "built_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
              "signup": len(joined), "posts": len(drops_pub), "posters": len({d["account_id"] for d in drops_pub}),
              "posts_hidden": len(drops_pub) - len(visible), "stamps": len(stamps_pub), "stampers": len(stamp_acc),
@@ -356,7 +430,7 @@ def build(src, out, ga_file, survey_file):
     write("meta", ["key", "value"], total.items())
 
     # --- 検算用（画面には出さない） ---
-    check = {"使った mart_ga": ga_file.name, "昨年の投稿へのいいね！": len(likes_pub) - len(likes_now),
+    check = {"使った mart_ga": ga_file.name, "使った mart_user": user_file.name, "昨年の投稿へのいいね！": len(likes_pub) - len(likes_now),
              "新規（重複を除く）": sum(r["inflow_category"] != DUPLICATE for r in first.values()),
              "新規（重複）": sum(r["inflow_category"] == DUPLICATE for r in first.values()),
              "mart_ga 全PV": len(ga_all), "/collab/ PV（運営を含む）": len(ga), "/collab/ PV（運営を除く）": len(pub),
@@ -379,10 +453,10 @@ def pack(counter):
     return "\t".join(f"{k}:{n}" for k, n in counter.most_common())
 
 
-def write_people(write, users, drops, stamps, likes, joined, pub, first, answers, visible, kind_acc, age, spot):
+def write_people(write, users, drops, stamps, likes, joined, pub, first, items, answers, visible, kind_acc, age, spot):
     """期間中に、ログイン・登録・投稿・スタンプ・いいね！・アンケート回答のどれかをした会員（運営を除く）の表を書く。
 
-    people：会員の一覧。visits：日ごとの閲覧。actions：投稿・スタンプ・いいね！の1件ずつ。account_id → 連番 p を返す。
+    people：会員の一覧。visits：日ごとの閲覧。actions：投稿・スタンプ・いいね！の1件ずつ。{account_id: people の1行} を返す。
     """
     by_acc = {u["account_id"]: u for u in users}
     new = {u["account_id"] for u in joined}
@@ -412,28 +486,78 @@ def write_people(write, users, drops, stamps, likes, joined, pub, first, answers
         """この人の端末の、最初の流入（期間中に初めて来た人だけにある）。"""
         rows = [first[d] for d in devices.get(a, ()) if d in first and first[d]["inflow_category"] != DUPLICATE]
         r = min(rows, key=lambda r: to_time(r["event_date_time_jp"]), default=None)
-        return (r["inflow_category"], r["source_description"]) if r else ("", "")
+        return (r["inflow_category"], r["source_description"], r["entry"], r["landing"]) if r else ("", "", "", "")
 
     order = lambda a: (when(a) == "登録日不明", by_acc.get(a, {}).get("created_at") or "9", first_act.get(a, "9"), a)
     everyone = sorted({*devices, *new, *(x[1] for x in acts), *(x[0] for x in answers)}, key=order)
     no = {a: i for i, a in enumerate(everyone, 1)}
     name = {a: " ".join((by_acc.get(a, {}).get("account_name") or post_name.get(a) or "").split()) or "（名前なし）" for a in everyone}
     same, nth = Counter(name.values()), Counter()
+    def said(question):
+        """設問文に question を含む設問への答え（1人1つ）。{account_id: 答え}"""
+        q = {(i[0], i[1]) for i in items if question in i[2]}
+        return {a: v for a, kind, n, v in answers if (kind, n) in q}
+
+    # login から後ろは、この CSV を直接分析するための列（画面では使わない）。login・posts・stamps・prize で、画面の人数を再現できる
+    head = ["p", "name", "dup", "kind", "when", "joined", "gender", "age", "inflow", "source", "entry", "landing",
+            "login", "posts", "stamps", "prize", "onsite_survey", "yodoyabashi"]
+    done = Counter((t, a) for t, a, *_ in acts)
+    applied = {a for a, kind, *_ in answers if kind == "特典応募時"}
+    yes = lambda v: "あり" if v else "なし"
+    yodoyabashi = said(YODOYABASHI_QUESTION)
     rows = []
     for a in everyone:
         nth[name[a]] += 1
         u = by_acc.get(a, {})
         w = when(a)
         rows.append((no[a], name[a], nth[name[a]] if same[name[a]] > 1 else "", kind_acc(a), w, "" if w == "登録日不明" else u["created_at"][:10],
-                     u.get("gender") or "無回答", age(u.get("age_group")), *visit(a)))
+                     u.get("gender") or "無回答", age(u.get("age_group")), *visit(a),
+                     yes(a in views), done["投稿", a], done["スタンプ", a], yes(a in applied), "対面参加" if yodoyabashi.get(a) == "体験した" else "", yodoyabashi.get(a, "")))
     # dup：同じ名前の人がいるときだけ、登録が早い順の番号
-    write("people", ["p", "name", "dup", "kind", "when", "joined", "gender", "age", "inflow", "source"], rows)
+    write("people", head, rows)
     write("visits", ["p", "date", "pv", "funcs"], [(no[a], d, sum(c.values()), pack(c)) for a in everyone for d, c in sorted(views[a].items())])
     # no：dash_posts.csv の番号。非公開の投稿は空にする
     post_no = {d["artwork_id"]: i for i, d in enumerate(visible, 1)}
-    write("actions", ["type", "p", "at", "spot", "no"],
-          [(t, no[a], at[:16].replace("T", " "), place, post_no.get(art, "")) for t, a, at, place, art in sorted(acts, key=lambda x: (x[0], x[2]))])
-    return no
+    # open から後ろは、CSV を直接絞り込むための列
+    write("actions", ["type", "p", "at", "spot", "no", "open", "date", "kind", "when"],
+          [(t, no[a], at[:16].replace("T", " "), place, post_no.get(art, ""), "" if t == "スタンプ" else "公開" if art in post_no else "非公開", at[:10], kind_acc(a), when(a))
+           for t, a, at, place, art in sorted(acts, key=lambda x: (x[0], x[2]))])
+    return {a: dict(zip(head, r)) for a, r in zip(everyone, rows)}
+
+
+def write_devices(write, pub, first, twice, logged_in, spot):
+    """利用者（端末）の明細を書く。行を絞り込んで数えると画面の人数に、閲覧数を合計すると画面の閲覧数になる。
+
+    devices：1行＝1端末。views：1行＝1端末の1項目（機能、端末の種類、スポット）。どちらも画面では読まない（GAS は dash_ で始まる表だけを返す）。
+    """
+    before, after = [d for d in DAYS if d < min(MAIN_DAYS)], [d for d in DAYS if d > max(MAIN_DAYS)]
+    spans = [DAYS, before, sorted(MAIN_DAYS), after, *([d] for d in DAYS)]
+    span_head = ["閲覧数", "開催前", "開催日", "開催後", *DAYS]
+    total = lambda c: [sum(c[d] for d in days) for days in spans]
+    all_pv, item_pv, kinds = defaultdict(Counter), defaultdict(Counter), defaultdict(set)
+    for r in pub:
+        d, day, name = r["user_pseudo_id"], r["event_date_jp"], spot(r)
+        kinds[d].add(DEVICE.get(r["category"], "その他"))
+        all_pv[d][day] += 1
+        item_pv[d, "機能", r["func"]][day] += 1
+        item_pv[d, "端末", DEVICE.get(r["category"], "その他")][day] += 1
+        if name:
+            item_pv[d, "スポット", name][day] += 1
+            item_pv[d, "スポット（埋め込みMAP）" if r["func"] == "埋め込みMAP利用" else "スポット（詳細ページなど）", name][day] += 1
+    everyone = sorted({*all_pv, *first}, key=lambda d: (min(all_pv[d], default="9") if d in all_pv else "9", d))
+    no = {d: i for i, d in enumerate(everyone, 1)}
+    who = lambda d: (no[d], "重複" if d in twice else "", "・".join(sorted(kinds[d])), "あり" if d in logged_in else "なし")
+
+    def came(d):
+        r = first.get(d)
+        if not r or d in twice:
+            return ("",) * 6
+        return ("はい", *(r[c] for c in ("event_date_jp", "inflow_category", "source_description", "entry", "landing")))
+
+    write("devices", ["端末番号", "重複", "端末", "ログイン", "利用者に数える", *span_head, "新しい利用者に数える", "流入日", "流入の種類", "流入元", "着地先の区分", "着地先"],
+          [(*who(d), "はい" if d in all_pv and d not in twice else "", *total(all_pv[d]), *came(d)) for d in everyone])
+    write("views", ["端末番号", "重複", "端末", "ログイン", "種別", "項目", *span_head],
+          [(*who(d), kind, item, *total(c)) for (d, kind, item), c in sorted(item_pv.items(), key=lambda x: (x[0][1], x[0][2], no[x[0][0]]))])
 
 
 def add_uid(ga, ga_all):
@@ -458,7 +582,7 @@ def verify(out, users, ga_all):
     """IDやメールアドレスが出力に混ざっていないか調べる。"""
     secret = {u["account_id"] for u in users} | {r["user_id"] for r in ga_all} | {r["user_pseudo_id"] for r in ga_all}
     secret.discard("")
-    for p in out.glob("dash_*.csv"):
+    for p in [*out.glob("dash_*.csv"), *out.glob("list_*.csv")]:
         with open(p, encoding="utf-8-sig", newline="") as f:
             rows = csv.reader(f)
             header = next(rows)
@@ -471,7 +595,7 @@ def verify(out, users, ga_all):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (3, 4, 5):
+    if len(sys.argv) not in (3, 4, 5, 6, 7):
         raise SystemExit(__doc__)
     sys.stdout.reconfigure(encoding="utf-8")
     source, target = Path(sys.argv[1]), Path(sys.argv[2])
@@ -480,6 +604,7 @@ if __name__ == "__main__":
     survey = Path(sys.argv[4]) if len(sys.argv) > 4 else next(source.glob("*アンケート分析用*.xlsx"), None)
     if not survey:
         raise SystemExit("アンケート分析用の Excel が見つかりません。4つ目の引数で指定してください")
-    tables, checks, totals = build(source, target, ga_csv, survey)
-    print("## 出力（行数）", *(f"dash_{k}.csv\t{v}" for k, v in tables.items()), sep="\n")
+    user_csv = Path(sys.argv[5]) if len(sys.argv) > 5 else source / "mart_user.csv"
+    tables, checks, totals = build(source, target, ga_csv, survey, user_csv, Path(sys.argv[6]) if len(sys.argv) > 6 else None)
+    print("## 出力（行数）", *(f"{k}.csv\t{v}" for k, v in tables.items()), sep="\n")
     print("## 検算用", *(f"{k}\t{v}" for k, v in {**checks, **totals}.items()), sep="\n")

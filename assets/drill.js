@@ -9,8 +9,10 @@
 
   const TYPES = { "投稿": "c-post", "スタンプ": "c-stamp", "いいね！": "c-post" };
   const WHEN = ["新規", "既存", "別の流入で登録", "登録日不明"];
+  const ENTRY = ["埋め込みMAPそのもの", "スポットの詳細ページからのリンク"];
   const DUP_NOTE = "（1）（2）は、同じ名前の人を見分けるための番号です。ニックネームの一部ではありません。";
   const WHEN_NOTE = "新規は、イケフェスをきっかけに期間中に登録した人です。既存は、期間の前に登録した人です。";
+  const UNKNOWN_NOTE = "登録日不明は、会員登録の手続きを通さず、データベースに直接追加した建物ホストのアカウントです。データの誤りではありません。";
   const LOGIN_NOTE = "ログインしていない人は、だれかを確かめられないため、人数の内訳までです。";
   const weekday = (ymd) => "日月火水木金土"[new Date(ymd + "T00:00:00Z").getUTCDay()];
   const dayText = (ymd) => md(ymd) + "（" + weekday(ymd) + "）";
@@ -127,6 +129,7 @@
     const all = [...people.values()];
     const users = D.userCounter(t("users"), meta), pv = D.pvCounter(t("pv")), days = D.daysOf(meta), mainDays = D.mainDaysOf(meta);
     const inflow = t("inflow");
+    const isMap = (r) => ENTRY.includes(r.entry);   // 着地先が埋め込みMAPか
     const everyDay = { from: days[0], to: days[days.length - 1], days, has: () => true };
     const range = (p) => (p.from === days[0] && p.to === days[days.length - 1] ? "" : p.from === p.to ? md(p.from) + "の" : md(p.from) + "〜" + md(p.to) + "の");
 
@@ -157,7 +160,7 @@
     ];
     const PEOPLE_CSV = [
       ["ニックネーム", (p) => p.name], ["同名の番号", (p) => p.dup], ["種類", (p) => p.kind], ["新規・既存", (p) => p.when], ["登録日", (p) => p.joined], ["性別", (p) => p.gender], ["年代", (p) => p.age],
-      ["お住まい", answer(AREA)], ["イケフェスの参加回数", answer(TIMES)], ["最初の流入", (p) => p.inflow], ["流入元", (p) => p.source], ["閲覧した日数", (p) => p.visits.length], ["閲覧数", (p) => sum(p.visits, (v) => v.pv)],
+      ["お住まい", answer(AREA)], ["イケフェスの参加回数", answer(TIMES)], ["最初の流入", (p) => p.inflow], ["流入元", (p) => p.source], ["着地先", (p) => p.landing], ["閲覧した日数", (p) => p.visits.length], ["閲覧数", (p) => sum(p.visits, (v) => v.pv)],
       ["投稿", (p) => p.acts["投稿"].length], ["スタンプ", (p) => p.acts["スタンプ"].length], ["いいね！", (p) => p.acts["いいね！"].length], ["特典応募", (p) => (applied(p) ? "あり" : "")],
     ];
     function peopleTable(title, list) {
@@ -166,12 +169,19 @@
       return block("", head("人の一覧", csvButton(title, PEOPLE_CSV, sorted)), D.table([
         { label: "ニックネーム", cell: (p) => nameOf(p) }, { label: "種類", left: true, cell: (p) => p.kind }, { label: "新規・既存", left: true, cell: (p) => p.when },
         count("投稿"), count("スタンプ"), count("いいね！"),
-      ], sorted, 20, person), dupNote(list), note(WHEN_NOTE));
+      ], sorted, 20, person), dupNote(list), note(WHEN_NOTE), list.some((p) => p.when === "登録日不明") ? note(UNKNOWN_NOTE) : null);
     }
     /** 人の集まりを開く。list は people の値の配列。 */
     function openPeople(title, list, { color = "c-signup", notes = [], extra = null } = {}) {
       push(title, total(list.length, "人"), notes.map((x) => note(x)), extra,
         breakdown(list, DIMS, color, "人", (label, sub) => openPeople(title + "：" + label, sub, { color })), list.length ? peopleTable(title, list) : null);
+    }
+
+    /** 日ごとに分けた時系列。log は [{ day, at（時刻。なければ空）, … }]、line は1件の表示を返す関数。 */
+    function timeline(log, line) {
+      const byDay = [...new Set(log.map((x) => x.day))];
+      return block("期間中の動き", byDay.length ? h("ol", { class: "drill-log" }, byDay.map((d) => h("li", {}, h("strong", {}, dayText(d)),
+        h("ul", {}, log.filter((x) => x.day === d).map((x) => h("li", {}, x.at ? h("time", {}, x.at) : null, h("span", {}, line(x)))))))) : h("p", { class: "empty-state" }, "期間中の記録はありません。"));
     }
 
     // ---- その人のまとめ ----
@@ -190,17 +200,15 @@
         const target = x.act.post;
         return h("button", { type: "button", class: "link", onclick: () => openPost(target) }, x.act.type + "：" + (x.act.type === "いいね！" ? target.account + "の投稿" : target.phrases.join(" ")));
       };
-      const byDay = [...new Set(log.map((x) => x.day))];
       const answered = items.filter((i) => p.answers.has(i.survey + i.q));
       push(nameOf(p).filter(Boolean).map((x) => (x instanceof Node ? x.textContent : x)).join(""),
         h("p", { class: "drill-tags" }, [p.kind, p.when, experienced(p) ? "淀屋橋で体験" : null, applied(p) ? "特典に応募" : null].filter(Boolean).map((x) => h("span", {}, x))),
         dupNote([p]),
         links([["投稿", p.acts["投稿"].length, "件", () => openActions(p.name + "の投稿", "投稿", p.acts["投稿"])], ["スタンプ", p.acts["スタンプ"].length, "件", () => openActions(p.name + "のスタンプ", "スタンプ", p.acts["スタンプ"])],
           ["いいね！", p.acts["いいね！"].length, "件", () => openActions(p.name + "のいいね！", "いいね！", p.acts["いいね！"])]]),
-        block("プロフィール", h("dl", { class: "drill-facts" }, fact("登録日", p.joined && p.joined.replace(/-/g, "/")), fact("性別", p.gender), fact("年代", p.age), fact("お住まい", answer(AREA)(p)),
-          fact("イケフェスの参加", answer(TIMES)(p)), fact("最初の流入", p.inflow ? p.inflow + (p.source ? "（" + p.source + "）" : "") : "記録なし"), fact("ログイン中の閲覧", views ? num(views) + "ページ（" + p.visits.length + "日）" : "記録なし"))),
-        block("期間中の動き", byDay.length ? h("ol", { class: "drill-log" }, byDay.map((d) => h("li", {}, h("strong", {}, dayText(d)),
-          h("ul", {}, log.filter((x) => x.day === d).map((x) => h("li", {}, x.at ? h("time", {}, x.at) : null, h("span", {}, line(x)))))))) : h("p", { class: "empty-state" }, "期間中の記録はありません。")),
+        block("プロフィール", h("dl", { class: "drill-facts" }, fact("登録日", p.joined ? p.joined.replace(/-/g, "/") : "なし（データベースに直接追加したアカウント）"), fact("性別", p.gender), fact("年代", p.age), fact("お住まい", answer(AREA)(p)),
+          fact("イケフェスの参加", answer(TIMES)(p)), fact("最初の流入", p.inflow ? p.inflow + (p.source ? "（" + p.source + "）" : "") : "記録なし"), p.landing ? fact("着地先", p.landing) : null, fact("ログイン中の閲覧", views ? num(views) + "ページ（" + p.visits.length + "日）" : "記録なし"))),
+        timeline(log, line),
         answered.length ? block("アンケートの回答", h("dl", { class: "drill-answers" }, answered.map((i) => [h("dt", {}, i.question, h("small", {}, i.survey)), h("dd", {}, h("ul", {}, p.answers.get(i.survey + i.q).map((a) => h("li", {}, a))))]))) : null);
     }
 
@@ -247,7 +255,7 @@
     /** 利用者の内訳。1日だけの期間なら、その日の動きになる。 */
     function openUsers(p = everyDay) {
       const title = range(p) + "利用者", n = users.count("all", "all", p), login = members(p);
-      push(title, total(n, "人", "閲覧 " + num(pv("all", "all", p)) + "回"), note("運営を除き、端末ごとに1人と数えています。" + LOGIN_NOTE),
+      push(title, total(n, "人", "閲覧 " + num(pv("all", "all", p)) + "回"), note("運営と、地図から別のタブで開いた重複を除き、端末ごとに1人と数えています。" + LOGIN_NOTE),
         links([["ログインした会員", login.length, "人", () => openPeople(title + "：ログインした会員", login)], ["アカウント登録", joinedIn(p).length, "人", () => openPeople(range(p) + "アカウント登録", joinedIn(p))],
           ...Object.keys(TYPES).map((type) => [type, actsIn(type, p).length, "件", () => openActions(range(p) + type, type, actsIn(type, p))])]),
         p.days.length > 1 ? daily("all", "all", p) : null,
@@ -280,18 +288,27 @@
     }
 
     // ---- 流入 ----
-    /** 新しい利用者の内訳。category・source を省くと全体。 */
-    function openInflow(p, category, source) {
-      const DUPLICATE = "集計対象外（重複）";
-      const rows = inflow.filter((r) => p.has(r.date) && r.category !== DUPLICATE && (!category || r.category === category) && (source === undefined || r.source === source));
-      const n = sum(rows, (r) => r.users), title = range(p) + (source !== undefined ? source || "説明なし" : category || "新しい利用者");
-      const by = (key) => [...rows.reduce((m, r) => m.set(r[key], (m.get(r[key]) || 0) + r.users), new Map())].sort((a, b) => b[1] - a[1]);
-      const from = all.filter((x) => x.inflow && (!category || x.inflow === category) && (source === undefined || String(x.source) === String(source)));
+    /**
+     * 新しい利用者の内訳。f で絞り込む（省くと全体）。
+     * map：埋め込みMAPに着地した人だけ（true）・以外だけ（false）、entry：埋め込みMAPへの入り方、category：流入の種類、source：流入元、landing：着地先
+     */
+    function openInflow(p, f = {}) {
+      const match = (x, category) => (f.map === undefined || isMap(x) === f.map) && (!f.entry || x.entry === f.entry)
+        && (!f.category || category === f.category) && (f.source === undefined || String(x.source) === String(f.source)) && (f.landing === undefined || x.landing === f.landing);
+      const rows = inflow.filter((r) => p.has(r.date) && r.category !== "集計対象外（重複）" && match(r, r.category));
+      const from = all.filter((x) => x.inflow && match(x, x.inflow));
+      const n = sum(rows, (r) => r.users), name = f.landing ?? f.source ?? f.category ?? f.entry ?? (f.map ? "埋め込みMAPからの流入" : "新しい利用者"), title = range(p) + (name || "説明なし");
+      const by = (of) => [...rows.reduce((m, r) => m.set(of(r), (m.get(of(r)) || 0) + r.users), new Map())].sort((a, b) => b[1] - a[1]);
+      const bars = (label, of, key) => block(label, D.bars(by(of).map(([k, v]) => ({ label: k || "（説明なし）", value: v, text: pct(v, n), pick: () => openInflow(p, { ...f, [key]: k }) })), "c-access", "人"));
       push(title, total(n, "人", "新しい利用者"), links([["このうちログインした会員", from.length, "人", () => openPeople(title + "：会員", from)]]),
         note("会員は、期間全体で数えています。以前から使っている端末でログインした人は入りません。"),
-        p.days.length > 1 ? block("日別（人）", D.columns({ days: p.days, mainDays, unit: "人", color: "c-access", small: true, value: (d) => sum(rows.filter((r) => r.date === d), (r) => r.users), pick: (d) => openInflow({ from: d, to: d, days: [d], has: (x) => x === d }, category, source) })) : null,
-        !category ? block("流入の種類", D.bars(by("category").map(([k, v]) => ({ label: k, value: v, text: pct(v, n), pick: () => openInflow(p, k) })), "c-access", "人"))
-          : source === undefined ? block("流入元", D.bars(by("source").map(([k, v]) => ({ label: k || "（説明なし）", value: v, text: pct(v, n), pick: () => openInflow(p, category, k) })), "c-access", "人")) : null);
+        p.days.length > 1 ? block("日別（人）", D.columns({ days: p.days, mainDays, unit: "人", color: "c-access", small: true, value: (d) => sum(rows.filter((r) => r.date === d), (r) => r.users), pick: (d) => openInflow({ from: d, to: d, days: [d], has: (x) => x === d }, f) })) : null,
+        f.map && !f.entry && f.landing === undefined ? bars("埋め込みMAPへの入り方", (r) => r.entry, "entry") : null,
+        !f.map && !f.category && f.landing === undefined ? bars("流入の種類", (r) => r.category, "category") : null,
+        f.source === undefined && (f.category || f.map || f.landing !== undefined) ? bars("流入元", (r) => r.source, "source") : null,
+        f.landing === undefined ? block("着地先（最初に開いたページ）", D.table([
+          { label: "ページ", cell: ([k]) => k }, { label: "人数", cell: ([, v]) => h("strong", {}, num(v)) }, { label: "割合", cell: ([, v]) => pct(v, n) },
+        ], by((r) => r.landing), 15, ([k]) => openInflow(p, { ...f, landing: k })), rows.some((r) => r.entry === ENTRY[1]) ? note("「埋め込みMAP：◯◯」は、イケフェス公式ページの◯◯の詳細ページにあるリンクから開いたものです。") : null) : null);
     }
 
     // ---- アンケート・対面参加者 ----
@@ -311,18 +328,29 @@
         PRIZE.map((i) => block(i.question, optionBars(i, list, "c-access"), freeText(i, list))));
     }
     const UNKNOWN = "確認できず";
+    /** 対面参加者リストの1人。閲覧した順に、すべてのページを並べる。 */
+    function openListedPerson(r) {
+      const log = t("listed_log").filter((x) => x.no === r.no).map((x) => ({ ...x, day: String(x.at).slice(0, 10), at: String(x.at).slice(11, 16) }));
+      const devices = new Set(log.map((x) => x.device)).size > 1;   // 端末が1種類なら、上の説明だけで足りる
+      push("対面参加者 " + r.no, note(r.group + "、" + r.device + "、" + r.days.map(dayText).join("・")), total(r.pv, "回", "閲覧"),
+        timeline(log, (x) => {
+          const extra = [x.source && "流入元：" + x.source, devices && x.device].filter(Boolean).join("、");
+          return x.page + (extra ? "（" + extra + "）" : "");
+        }),
+        block("使った機能（回）", D.bars(r.funcs.map(([label, value]) => ({ label, value })), "c-access", "回")));
+    }
     function openListed(title, group) {
       const list = t("listed_people").filter((r) => !group || r.group === group).map((r) => ({ ...r, days: String(r.dates).split(" "), funcs: unpack(r.funcs) }));
       const cols = [["番号", (r) => r.no], ["区分", (r) => r.group], ["端末", (r) => r.device], ["閲覧した日", (r) => r.days.map(md).join("、")], ["閲覧数", (r) => r.pv], ["訪問回数", (r) => r.sessions], ["見たスポット数", (r) => r.spots],
         ["使った機能", (r) => r.funcs.map(([k, n]) => k + " " + n).join("、")], ["登録", () => UNKNOWN], ["スタンプ", () => UNKNOWN], ["投稿", () => UNKNOWN]];
-      push(title, total(list.length, "人"), note("リストの人はアカウントとつながらないため、名前はなく、登録・スタンプ・投稿をしたかどうかは確認できません。"),
+      push(title, total(list.length, "人"), note("リストの人はアカウントとつながらないため、名前はなく、登録・スタンプ・投稿をしたかどうかは確認できません。行を押すと、期間中の動きを時系列で見られます。"),
         block("", head("1人ごとの利用", csvButton(title, cols, list)), D.table([
-          { label: "番号", cell: (r) => r.no }, ...(group ? [] : [{ label: "区分", left: true, cell: (r) => r.group }]), { label: "閲覧した日", left: true, cell: (r) => r.days.map(md).join("、") }, { label: "閲覧数", cell: (r) => num(r.pv) }, { label: "訪問回数", cell: (r) => num(r.sessions) },
+          { label: "番号", cell: (r) => r.no }, ...(group ? [] : [{ label: "区分", left: true, cell: (r) => r.group }]), { label: "端末", left: true, cell: (r) => r.device }, { label: "閲覧した日", left: true, cell: (r) => r.days.map(md).join("、") }, { label: "閲覧数", cell: (r) => num(r.pv) }, { label: "訪問回数", cell: (r) => num(r.sessions) },
           { label: "スポット", cell: (r) => num(r.spots) }, { label: "登録・スタンプ・投稿", cell: () => h("span", { class: "zero" }, UNKNOWN) },
-        ], list, 0, (r) => push("対面参加者 " + r.no, note(r.group + "、" + r.device + "、" + r.days.map(dayText).join("・")), total(r.pv, "回", "閲覧"), block("使った機能（回）", D.bars(r.funcs.map(([label, value]) => ({ label, value })), "c-access", "回"))))));
+        ], list, 0, openListedPerson)));
     }
 
     return { items, answersOf, options: optionBars, freeText, VISIT, DIMS, csvButton, all, actions, posts, everyDay, applied, experienced, did, nameOf, dupNote, DUP_NOTE, WHEN, joinedIn, actsIn, members,
-      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, inflow: openInflow, survey: openSurvey, listed: openListed, range };
+      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, inflow: openInflow, isMap, survey: openSurvey, listed: openListed, range };
   };
 })();
