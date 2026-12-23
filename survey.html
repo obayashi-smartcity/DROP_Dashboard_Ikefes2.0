@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f2">
+  <meta name="robots" content="noindex, nofollow">
+  <title>アンケート | イケフェス大阪2026 ダッシュボード</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23167457%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/dashboard.css">
+  <script src="config.js" defer></script>
+  <script src="assets/api.js" defer></script>
+  <script src="assets/charts.js" defer></script>
+  <script src="assets/drill.js" defer></script>
+  <script src="assets/survey.js" defer></script>
+</head>
+<body class="is-pending">
+  <main class="page">
+    <div class="filter filter-survey-top">
+      <div class="seg" id="surveys" role="group" aria-label="アンケートの種類"></div>
+      <div class="seg seg-sub" id="host" role="group" aria-label="建物ホスト"></div>
+    </div>
+    <section class="metrics cols-3" id="kpis" aria-label="主な数字"></section>
+    <div class="filter filter-survey">
+      <span class="filter-label">比率の分け方</span>
+      <div class="seg seg-sub" id="splits" role="group" aria-label="比率の分け方"></div>
+      <div id="sum-csv"></div>
+    </div>
+    <div id="questions"></div>
+    <p class="note note-survey">割合は、その設問に答えた人に対する値です。複数選択の設問は、合計が100%を超えます。運営は除いています。</p>
+    <section class="section">
+      <div class="section-heading"><h2>1人ごとの回答</h2><div id="answers-csv"></div></div>
+      <div class="section-body"><div id="answers"></div></div>
+    </section>
+  </main>
+</body>
+</html>

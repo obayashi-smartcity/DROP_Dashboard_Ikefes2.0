@@ -13,12 +13,13 @@
 
   const PAGES = [
     { file: "index.html", label: "Summary", icon: "M4 19V9m5 10V5m5 14v-7m5 7V3" },
-    { file: "funnel.html", label: "ファネル", icon: "M4 5h16l-6 7.5V19l-4 1.5v-8z" },
+    { file: "funnel.html", label: "Summary詳細", icon: "M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14" },
     { file: "usage.html", label: "ページ利用", icon: "M4 5h16v14H4zM4 9h16M9 9v10" },
     { file: "inflow.html", label: "流入分析", icon: "M12 3v9m-3.5-3.5L12 12l3.5-3.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" },
     { file: "signup.html", label: "アカウント登録", icon: "M12 4.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2M5 20c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4" },
     { file: "posts.html", label: "投稿・いいね！", icon: "M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5zM9 4.5v13m6-11v13" },
     { file: "stamps.html", label: "スタンプ", icon: "M12 3.5a4 4 0 0 0-2 7.5v3H6.5a2 2 0 0 0-2 2v1.5h15V16a2 2 0 0 0-2-2H14v-3a4 4 0 0 0-2-7.5M5 20.5h14" },
+    { file: "survey.html", label: "アンケート", icon: "M6 4.5h12v16H6zM9 9h6M9 12.5h6M9 16h4" },
     { file: "compare.html", label: "対面参加者の比較", icon: "M5 6h6v13H5zM13 10h6v9h-6z" },
   ];
 
