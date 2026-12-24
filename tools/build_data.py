@@ -9,7 +9,7 @@
 - --users：mart_user の CSV（省くと、元データのフォルダーの mart_user.csv）
 - --moved：アカウントの移行先と、元のアカウントの組（new_account_id, old_account_id の CSV）。restore_accounts を参照
 - --clicks：埋め込みMAPの read_more_click の CSV（リンク先を切り替える前の分も入れる）
-- --past-ga：昨年の仕込み投稿の、昨年の閲覧の CSV
+- --past-ga：昨年の建物ホストの投稿の、昨年の閲覧の CSV
 - --past-marts：昨年の投稿も入った mart_drop.csv と mart_inspiration.csv のフォルダー
 
 - 出力した dash_*.csv を Drive のフォルダーに置くと、GAS がそのまま画面に返す。
@@ -50,7 +50,7 @@ MAP_URL = "/collab/upload/map/ikefes-2026/"
 LINK_SWITCHED = datetime(2026, 10, 19, 11, 13)   # 埋め込みMAPのリンク先が、ComingSoonページからスポット詳細に変わった時刻
 # 「公式認定ユーザー」に載っていないが、建物ホストとして数えるアカウントのニックネーム（完全一致。依頼による追加）
 EXTRA_HOSTS = ("大建設計大阪ビル", "大阪府立国際会議場", "安井建築設計事務所", "グランドサロン十三")
-PAST_TENANT = "ikefes_host"                  # 昨年の仕込み投稿（昨年の建物ホストの投稿）
+PAST_TENANT = "ikefes_host"                  # 昨年の建物ホストの投稿
 PAST_START, PAST_END = "2025-10-17", "2025-10-31"   # 昨年と比べる期間
 SIGNUP_FROM = {EVENT: "イケフェス", "nakanoshima": "中之島版"}   # 登録したイベント（inflow_event_id）の表示名
 
@@ -320,6 +320,8 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
                                      ("site", site, not on_map), ("site_device", site + "|" + device, not on_map), ("site_visitor", site + "|" + kind, not on_map),
                                      ("func", r["func"], not on_map), ("func_device", r["func"] + "|" + device, not on_map),
                                      *([("spot_map" if on_map else "spot_page", spot, not on_map)] if spot else []),
+                                     # 埋め込みMAPは、ピンを押しても URL が変わらない。スポット付きの URL は、公式ページの各スポットへのリンクから開いたもの
+                                     *([("linked", "all", False)] if on_map and spot else []),
                                      *([("moved", "all", True)] if r["from_map"] else []), *([("moved_spot", spot, True)] if r["from_map"] and spot else [])):
             seen(dim, key, r, with_twice)
             pv[(dim, key, day)] += 1
@@ -609,6 +611,7 @@ def write_devices(write, pub, first, twice, logged_in, visitor, spot):
         sites[d].add(site)
         all_pv[d][day] += 1
         for key in (("端末", device), ("サイト", site), ("機能", r["func"]), (f"端末（{site}）", device), *([(f"スポット（{site}）", name)] if name else []),
+                    *([("スポット指定のリンクで開いた埋め込みMAP", "すべて")] if site == MAP and name else []),
                     *([("埋め込みMAPからの移動", "すべて")] if r["from_map"] else []), *([("埋め込みMAPからの移動先", name)] if r["from_map"] and name else [])):
             item_pv[(d, *key)][day] += 1
             if d in twice and (site == MAP or key[0] == "端末"):
@@ -633,7 +636,7 @@ def write_devices(write, pub, first, twice, logged_in, visitor, spot):
 
 
 def write_past_posts(write, marts, past_ga_file, ga, op_acc, phrases, spot):
-    """昨年の仕込み投稿（昨年の建物ホストの投稿）の、昨年と今年の閲覧といいね！を書く。運営は除く。
+    """昨年の建物ホストの投稿の、昨年と今年の閲覧といいね！を書く。運営は除く。
 
     past_hosts：1行＝1投稿。past_hosts_total：全体の件数と人数。past_hosts_views：日ごとの閲覧。今年の投稿（posts）とは分けて数える。
     """
@@ -641,7 +644,7 @@ def write_past_posts(write, marts, past_ga_file, ga, op_acc, phrases, spot):
                    key=lambda d: (d["post_dated_at"], d["artwork_id"]))
     ids = {d["artwork_id"] for d in posts}
     if not ids:
-        raise SystemExit(f"{marts} の mart_drop.csv に、昨年の仕込み投稿（tenant が {PAST_TENANT}）がありません")
+        raise SystemExit(f"{marts} の mart_drop.csv に、昨年の建物ホストの投稿（tenant が {PAST_TENANT}）がありません")
     # それぞれ（投稿, 人, 日, 直前のページ）の並びにそろえる
     past_ga = [(r["artwork_id"], r["user_pseudo_id"], r["event_date_jp"], "") for r in read_csv(past_ga_file)
                if r["artwork_id"] in ids and PAST_START <= r["event_date_jp"] <= PAST_END and not is_true(r["is_operation_member"])]
@@ -709,7 +712,7 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="元データのフォルダー")
     parser.add_argument("target", type=Path, help="出力フォルダー")
     for option, needed, text in (("ga", False, "mart_ga の CSV"), ("survey", False, "アンケート分析用の Excel"), ("users", False, "mart_user の CSV"), ("moved", False, "アカウントの対応表"),
-                                 ("clicks", True, "read_more_click の CSV"), ("past-ga", True, "昨年の仕込み投稿の、昨年の閲覧の CSV"), ("past-marts", True, "昨年の投稿も入った mart_drop と mart_inspiration のフォルダー")):
+                                 ("clicks", True, "read_more_click の CSV"), ("past-ga", True, "昨年の建物ホストの投稿の、昨年の閲覧の CSV"), ("past-marts", True, "昨年の投稿も入った mart_drop と mart_inspiration のフォルダー")):
         parser.add_argument("--" + option, type=Path, required=needed, help=text)
     a = parser.parse_args()
     survey = a.survey or next(a.source.glob("*アンケート分析用*.xlsx"), None)

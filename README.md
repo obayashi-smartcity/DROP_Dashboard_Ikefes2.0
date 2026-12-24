@@ -22,7 +22,7 @@ py -3.12 tools/build_data.py "<元データのフォルダー>" ".memo/03_表示
 | `--users` | mart_user の CSV | 元データのフォルダーの `mart_user.csv` |
 | `--moved` | アカウントの移行先と元のアカウントの対応表（`new_account_id`、`old_account_id` の2列） | 使わない。期間のあとに登録したアカウントの記録があり、対応表にないときは、エラーで止まる |
 | `--clicks` | 埋め込みMAPの `read_more_click` の CSV。期間の前の分も入れる | 省けない |
-| `--past-ga` | 昨年の仕込み投稿（tenant が `ikefes_host`）の、昨年の閲覧の CSV | 省けない |
+| `--past-ga` | 昨年の建物ホストの投稿（tenant が `ikefes_host`）の、昨年の閲覧の CSV | 省けない |
 | `--past-marts` | 昨年の投稿も入った `mart_drop.csv` と `mart_inspiration.csv` のフォルダー | 省けない |
 
 投稿・スタンプ・いいね！の CSV は、全イベント分でもかまいません（イケフェスの分だけを数えます）。元データは ID を含むので、git に入れないでください。`mart_ga` は、次の条件で取り出したものが必要です（流入分析と新規・既存に `first_visit`、そのほかに `page_view` を使います）。

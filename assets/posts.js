@@ -1,4 +1,4 @@
-/** 投稿・いいね！：投稿マップ、投稿の一覧（並べ替えがランキングを兼ねる）、昨年の仕込み投稿 */
+/** 投稿・いいね！：投稿マップ、投稿の一覧（並べ替えがランキングを兼ねる）、昨年の建物ホストの投稿の比較 */
 (() => {
   "use strict";
   const D = window.Dashboard;
@@ -18,7 +18,7 @@
   const dateTime = (p) => h("time", {}, p.when);
   const text = (p) => h("p", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x)));
 
-  /** 昨年の仕込み投稿の、昨年と今年の数 */
+  /** 昨年の建物ホストの投稿の、昨年と今年の数 */
   const pastFacts = (p) => h("span", { class: "post-years" }, [["今年", "2026"], ["昨年", "2025"]].map(([label, y]) => h("span", {}, h("b", {}, label), " 閲覧 ", h("strong", {}, num(p["pv_" + y])), "　いいね！ ", h("strong", {}, num(p["likes_" + y])))));
 
   function card(p) {
@@ -59,7 +59,7 @@
     }
   }
 
-  /** 昨年の仕込み投稿：昨年と今年の比較、日別の閲覧、一覧 */
+  /** 昨年の建物ホストの投稿：昨年と今年の比較、日別の閲覧、一覧 */
   function drawPast(t) {
     const total = new Map(t("past_hosts_total").map((r) => [r.label, r]));
     const span = (y) => { const [a, b] = ["開始日", "終了日"].map((k) => D.md(String(total.get(k)[y]))); return a + "〜" + b + "（" + total.get("日数")[y] + "日間）"; };

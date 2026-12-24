@@ -73,11 +73,11 @@
     };
   }
 
-  // ---- 埋め込みMAPと、みんまちDROP（別々のサイトとして数え、並べて見せる） ----
+  // ---- みんまちDROPと、埋め込みMAP（別々のサイトとして数え、この順に並べて見せる） ----
 
   const MAP = "埋め込みMAP", DROP = "みんまちDROP";
-  const SITES = [{ key: MAP, color: "c-map" }, { key: DROP, color: "c-site" }];
-  /** 期間内に両方を使った人。合計＝埋め込みMAP＋みんまちDROP−両方 */
+  const SITES = [{ key: DROP, color: "c-site" }, { key: MAP, color: "c-map" }];
+  /** 期間内に両方を使った人。合計＝みんまちDROP＋埋め込みMAP−両方 */
   const bothOf = (users, period) => sum(SITES, (s) => users.count("site", s.key, period)) - users.count("all", "all", period);
   const legend = (items = SITES) => h("ul", { class: "legend" }, items.map((s) => h("li", { class: s.color }, s.label || s.key)));
 

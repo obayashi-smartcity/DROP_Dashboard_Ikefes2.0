@@ -11,7 +11,7 @@
     const search = document.getElementById("spot-search");
     let period = null;
 
-    const SORTS = D.SITES.map((s) => s.key).reverse();   // 並べ替え（はじめは、みんまちDROPで見た人の多い順）
+    const SORTS = D.SITES.map((s) => s.key);   // 並べ替え（はじめは、みんまちDROPで見た人の多い順）
     let sort = SORTS[0];
 
     function renderSpots() {
@@ -25,10 +25,10 @@
       put("spot-total", num(ranked.length) + "か所");
       put("spots", D.table([
         { label: "スポット", cell: (s) => [h("span", { class: "rank" }, s.rank), s.name] },
-        { label: "埋め込みMAPで見た人", cell: (s) => h("strong", {}, num(s.map)) },
-        { label: "埋め込みMAPでの表示", cell: (s) => num(s.mapViews) },
         { label: "みんまちDROPで見た人", cell: (s) => h("strong", {}, num(s.site)) },
         { label: "みんまちDROPでの閲覧", cell: (s) => num(s.siteViews) },
+        { label: "埋め込みMAPで開いた人", cell: (s) => h("strong", {}, num(s.map)) },
+        { label: "埋め込みMAPで開いた回数", cell: (s) => num(s.mapViews) },
       ], ranked.filter((s) => s.name.toLowerCase().includes(word)), word ? 0 : 20, (s) => X.spot(s.name, period, sort)));
     }
 

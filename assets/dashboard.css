@@ -307,6 +307,9 @@ a:focus-visible, .btn:focus-visible, .input:focus-visible { outline: 2px solid v
 .post-years { display: flex; flex-direction: column; gap: 3px; margin-top: auto; color: var(--muted); font-size: 11px; }
 .post-years strong { color: var(--ink); }
 #past-days { margin-top: 20px; }
+#flow-search { max-width: 260px; }
+#flow-csv { margin-top: 12px; }
+.data-table .total-row th, .data-table .total-row td { border-top: 0; border-bottom: 0; background: var(--paper); font-size: 12px; }
 .is-small .column-plot { height: 84px; padding-top: 14px; }
 .is-small .column-value { font-size: 10px; }
 .is-small .column-label { font-size: 9px; }

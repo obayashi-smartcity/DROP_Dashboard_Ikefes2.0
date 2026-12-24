@@ -1,4 +1,4 @@
-/** Summary：利用者（埋め込みMAPとみんまちDROP）、KPI、日別の推移、新規・既存、Tableau との数字の違い */
+/** Summary：利用者（みんまちDROPと埋め込みMAP）、KPI、日別の推移、新規・既存、Tableau との数字の違い */
 (() => {
   "use strict";
   const D = window.Dashboard;

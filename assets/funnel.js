@@ -28,11 +28,23 @@
     const rows = STAGES.flatMap((s) => KINDS.map(([kind, test], i) => ({
       s, kind, lead: !i, list: X.all.filter((p) => s.test(p) && test(p)), signups: X.all.filter((p) => isNew(p) && test(p)).length,
     })));
-    const USERS = [["利用者（人）", users.count("all", "all", X.everyDay), () => X.users()], ...D.SITES.map((s) => [s.key, users.count("site", s.key, X.everyDay), () => X.site(s.key)]),
-      ["両方を利用", D.bothOf(users, X.everyDay), () => X.both()]].map(([name, n, open], i) => ({ users: name, n, open, lead: !i }));
+    // 利用者の新規・既存は、端末の初回アクセスで分ける（会員の登録日とは別）。「判定できず」は、登録日不明の列に出す
+    const VISITORS = { "新規": "新規", "既存": "既存", "登録日不明": "判定できず" };
+    const visitors = (site) => (w) => users.count(site ? "site_visitor" : "visitor", (site ? site + "|" : "") + VISITORS[w], X.everyDay);
+    const USERS = [
+      { users: "利用者（人）", n: users.count("all", "all", X.everyDay), open: () => X.users(), of: visitors(""), openOf: (w) => X.visitor(VISITORS[w]), lead: true },
+      ...D.SITES.map((s) => ({ users: s.key, n: users.count("site", s.key, X.everyDay), open: () => X.site(s.key), of: visitors(s.key), openOf: (w) => X.visitor(VISITORS[w], X.everyDay, s.key) })),
+      { users: "両方を利用", n: D.bothOf(users, X.everyDay), open: () => X.both(), of: (w) => sum(D.SITES, (s) => visitors(s.key)(w)) - visitors("")(w) },
+    ];
+    /** 利用者の行のマス。両方を利用は、足し引きで求めた数なので、新規・既存の内訳は開けない。 */
+    const userCell = (r, column) => {
+      if (column === "合計") return link(r.n, r.open);
+      const n = r.of(column);
+      return [r.openOf ? link(n, () => r.openOf(column)) : num(n), column === "登録日不明" ? h("small", { class: "cell-rate" }, VISITORS[column]) : null];
+    };
     /** 1つのマス。割合は、登録者と比べられる「合計」と「新規」の列にだけ出す（投稿の1人あたりは全部の列）。 */
     const cell = (r, column, test) => {
-      if (r.users) return column === "合計" ? link(r.n, r.open) : h("span", { class: "zero" }, "—");
+      if (r.users) return userCell(r, column);
       const list = r.list.filter(test), n = r.s.count ? r.s.count(list) : list.length;
       const rate = !n || !(r.s.everyColumn || column === "合計" || column === "新規") ? null
         : r.s.rate ? r.s.rate(n, list) : r.s === STAGES[0] ? null : "登録者の " + pct(n, r.signups, 1);
@@ -45,7 +57,7 @@
       { label: "合計", cell: (r) => cell(r, "合計", () => true) },
       ...X.WHEN.map((w) => ({ label: w, cell: (r) => cell(r, w, (p) => p.when === w) })),
     ], all, 0);
-    table.querySelectorAll("tbody tr").forEach((tr, i) => tr.classList.toggle("is-lead", all[i].lead));
+    table.querySelectorAll("tbody tr").forEach((tr, i) => tr.classList.toggle("is-lead", Boolean(all[i].lead)));
     put("split", table);
 
     // ---- 特典への応募 ----

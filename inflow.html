@@ -38,7 +38,7 @@
       <div class="section-heading"><h2>埋め込みMAPへの流入 <small id="map-total"></small></h2></div>
       <div class="section-body">
         <div id="map"></div>
-        <p class="note">最初に開いたページが、埋め込みMAPだった人です。主に、イケフェス公式ページから来た人です。検索やSNSなどから来た人も少し含みます（棒を押すと、参照元の内訳が出ます）。<br>「マップ内スポット情報へのリンク」は、スポットを指定して開いたものです。「埋め込みMAPそのもの」は、スポットの指定なしで開いたものです。</p>
+        <p class="note">最初に開いたページが、埋め込みMAPだった人です。主に、イケフェス公式ページから来た人です。検索やSNSなどから来た人も少し含みます（棒を押すと、参照元の内訳が出ます）。<br>「マップ内スポット情報へのリンク」は、スポットを指定したリンク（イケフェス公式ページの各スポットなど）から開いたものです。「埋め込みMAPそのもの」は、スポットの指定なしで開いたものです。<br>ここは、初めて訪れた人だけの数です。以前から使っている人も入れたスポット別の数は、下の「スポット別の流入」にあります。</p>
       </div>
     </section>
     <section class="section">
@@ -51,6 +51,18 @@
       <div class="metrics cols-3 is-inner" id="soon"></div>
       <div class="section-body">
         <p class="note">10/19 11:13 にリンク先をスポット詳細へ切り替える前の、「Read more」のクリックです。上の期間の絞り込みでは変わりません。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading">
+        <h2>スポット別の流入 <small id="flow-total"></small></h2>
+        <div class="seg seg-sub" id="flow-sorts" role="group" aria-label="並べ替え"></div>
+        <input class="input" id="flow-search" type="search" placeholder="スポット名で探す" aria-label="スポット名で探す">
+      </div>
+      <div class="section-body">
+        <div id="flow"></div>
+        <p class="note">「イケフェス公式 → 埋め込みMAP」は、スポットを指定したリンクから埋め込みMAPを開いた人と回数です。イケフェス公式ページの各スポットのリンクが中心で、検索やSNSから直接開いた分も少し含みます。地図の中でピンを押して見た分は入っていません。<br>「埋め込みMAP → みんまちDROP」は、「Read more」のリンクから、みんまちDROPのスポット詳細を開いた人と閲覧の回数です。<br>どちらも以前から使っている人を含みます。1人が複数のスポットを見るため、人数をスポットの間で足すと、合計より多くなります。</p>
+        <div id="flow-csv"></div>
       </div>
     </section>
     <section class="section">

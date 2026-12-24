@@ -1,4 +1,4 @@
-/** 流入分析：新しい利用者（first_visit）の日別、流入の種類、埋め込みMAPへの流入、埋め込みMAPからの移動、流入元 */
+/** 流入分析：新しい利用者（first_visit）の日別、流入の種類、埋め込みMAPへの流入、埋め込みMAPからの移動、スポット別の流入、流入元 */
 (() => {
   "use strict";
   const D = window.Dashboard;
@@ -26,6 +26,33 @@
     const SOON = "ComingSoonページ", soon = clicks.find((r) => r.link === SOON && r.kind === "合計"), soonDays = clicks.filter((r) => r.link === SOON && r.kind === "日").map((r) => String(r.key)).sort();
     put("soon", D.metric({ label: SOON + "へのクリック", value: soon.clicks, unit: "回", sub: num(soon.users) + "人", pick: () => X.clicks(SOON) }));
     put("soon-days", D.md(soonDays[0]) + "〜" + D.md(soonDays[soonDays.length - 1]) + " 11:13");
+
+    // スポット別の流入。[見出し, dash_users.csv・dash_pv.csv の dim, 合計の dim, 押したときに開くサイト]
+    const FLOWS = [["イケフェス公式 → 埋め込みMAP", "spot_map", "linked", D.MAP], ["埋め込みMAP → みんまちDROP", "moved_spot", "moved", D.DROP]];
+    const search = document.getElementById("flow-search");
+    let flow = 0;
+
+    function renderFlow() {
+      const word = search.value.trim().toLowerCase(), other = 1 - flow;
+      put("flow-sorts", FLOWS.map(([label], i) => h("button", { type: "button", class: "btn", "aria-pressed": String(i === flow), onclick: () => { flow = i; renderFlow(); } }, label + "の多い順")));
+      const spots = [...new Set(FLOWS.flatMap(([, dim]) => users.keys(dim)))].map((name) => ({ name, n: FLOWS.map(([, dim]) => users.count(dim, name, period)), views: FLOWS.map(([, dim]) => pv(dim, name, period)) }))
+        .filter((s) => s.n[0] || s.n[1]).sort((a, b) => b.n[flow] - a.n[flow] || b.views[flow] - a.views[flow] || b.n[other] - a.n[other]);
+      spots.forEach((s, i) => { s.rank = i + 1; });
+      const all = { name: "合計（重複なし）", n: FLOWS.map(([, , dim]) => users.count(dim, "all", period)), views: FLOWS.map(([, , dim]) => pv(dim, "all", period)) };
+      put("flow-total", num(spots.length) + "か所");
+      const cols = [
+        { label: "スポット", cell: (s) => [h("span", { class: "rank" }, s.rank), s.name] },
+        ...FLOWS.flatMap(([label], i) => [{ label: label + "（人）", cell: (s) => h("strong", {}, num(s.n[i])) }, { label: label + "（回）", cell: (s) => num(s.views[i]) }]),
+      ];
+      const table = D.table(cols, spots.filter((s) => s.name.toLowerCase().includes(word)), word ? 0 : 20, (s) => X.spot(s.name, period, FLOWS[flow][3]));
+      // 合計は、並べ替えや件数に入れず、見出しのすぐ下に置く
+      const total = D.table([{ ...cols[0], cell: (s) => s.name }, ...cols.slice(1)], [all], 0).querySelector("tbody tr");
+      total.className = "total-row";
+      table.querySelector("thead")?.append(total);
+      put("flow", table);
+      put("flow-csv", X.csvButton("スポット別の流入_" + period.from + "_" + period.to, [["スポット", (s) => s.name], ...FLOWS.flatMap(([label], i) => [[label + "（人）", (s) => s.n[i]], [label + "（回）", (s) => s.views[i]]])], [all, ...spots]));
+    }
+    search.oninput = renderFlow;
 
     function renderSources() {
       put("source-kinds", kinds.map((k) => h("button", { type: "button", class: "btn", "aria-pressed": String(k === kind), onclick: () => { kind = k; renderSources(); } }, k)));
@@ -55,6 +82,7 @@
       put("moved", D.metric({ label: "移動した人", value: moved, unit: "人", sub: "みんまちDROPの利用者の " + D.pct(moved, users.count("site", D.DROP, p)), pick: () => X.moved(p) }),
         D.metric({ label: "移動先のスポット詳細の閲覧", value: pv("moved", "all", p), unit: "回" }),
         D.metric({ label: "「Read more」のクリック", value: linked, unit: "回", pick: linked ? () => X.clicks("スポット詳細", p) : null }));
+      renderFlow();
       renderSources();
     });
   });
