@@ -21,6 +21,7 @@
   /* 埋め込みMAPと、みんまちDROP */
   --c-map: #c0851a;
   --c-site: #3b6ea8;
+  --c-pin: #8f3d2e;   /* 埋め込みMAPの中で、スポットをタップした分 */
   --font-body: "DM Sans", "Zen Kaku Gothic New", "Yu Gothic", Meiryo, sans-serif;
   --font-jp: "Zen Kaku Gothic New", "Yu Gothic", Meiryo, sans-serif;
   font-family: var(--font-body);
@@ -239,11 +240,13 @@ h1 { margin-bottom: 0; font-family: var(--font-jp); font-size: 38px; font-weight
 .c-post { background: var(--c-post); }
 .c-map { background: var(--c-map); }
 .c-site { background: var(--c-site); }
+.c-pin { background: var(--c-pin); }
 .mark { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; padding: 0; background: none; list-style: none; font-family: var(--font-jp); font-size: 12px; }
 .legend li { display: flex; align-items: center; background: none; }
 .legend li::before { content: ""; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--c-map); }
 .legend li.c-site::before { background: var(--c-site); }
+.legend li.c-pin::before { background: var(--c-pin); }
 .section-heading h2 small { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
 a:focus-visible, .btn:focus-visible, .input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
@@ -309,6 +312,8 @@ a:focus-visible, .btn:focus-visible, .input:focus-visible { outline: 2px solid v
 #past-days { margin-top: 20px; }
 #flow-search { max-width: 260px; }
 #flow-csv { margin-top: 12px; }
+.spot-tools { display: grid; gap: 10px; margin-bottom: 14px; }
+.spot-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; }
 .flow-sum { margin-bottom: 14px; padding: 10px 14px; background: var(--paper); font-size: 12px; }
 .flow-sum p { margin: 3px 0; }
 .flow-sum strong { font-size: 15px; }

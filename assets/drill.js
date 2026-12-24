@@ -340,17 +340,19 @@
         block("使った機能", D.bars(cross("func_device", p, ([f, d]) => d === key && funcSite(f) === site, ([f]) => f, n), colorOf(site), "人")));
     }
     /** スポット別の流入。[見出し, dash_users.csv の dim] */
-    const FLOWS = [["イケフェス公式 → 埋め込みMAP", "spot_map"], ["埋め込みMAP → みんまちDROP", "moved_spot"]];
+    // スポットごとに並べる棒。[名前, dash_users.csv・dash_pv.csv の dim, 色]。ページ利用のスポット別ランキングでも使う
+    const SEEN = [["みんまちDROP（スポット詳細）", "spot_page", "c-site"], ["埋め込みMAP（イケフェス公式から）", "spot_map", "c-map"], ["埋め込みMAP（スポットをタップ）", "pin_spot", "c-pin"]];
+    const FLOWS = [["イケフェス公式 → 埋め込みMAP", "spot_map", "c-map"], ["埋め込みMAP → みんまちDROP", "moved_spot", "c-site"]];
     const FLOW_NOTE = "「イケフェス公式 → 埋め込みMAP」は、スポットを指定したリンクから開いた人です。「埋め込みMAP → みんまちDROP」は、「Read more」からスポット詳細を開いた人です。";
     /** スポットの内訳。先頭には、dim（SPOT_DIMS のどれか）の人数と回数を出す。times を true にすると回数を大きく出す（回数の棒から開いたとき）。 */
     function openSpot(name, p = everyDay, dim = "spot_page", times = false) {
       const at = (type) => actions.filter((a) => a.type === type && a.spot === name && p.has(a.day));
-      const both = (of) => [["みんまちDROP", "spot_page"], ["埋め込みMAP（リンクで開いた）", "spot_map"], ["埋め込みMAP（ピンを押した）", "pin_spot"]].map(([label, d]) => ({ label, value: of(d, name, p) }));
+      const both = (of) => SEEN.map(([label, d]) => ({ label, value: of(d, name, p) }));
       push((range(p) ? range(p) : "") + name, times ? total(pv(dim, name, p), "回", SPOT_DIMS[dim][2] + "　" + num(users.count(dim, name, p)) + "人") : total(users.count(dim, name, p), "人", SPOT_DIMS[dim][1] + "　" + num(pv(dim, name, p)) + "回"),
         links([...["スタンプ", "投稿"].map((type) => [type, at(type).length, "件", () => openActions(name + "：" + type, type, at(type))])]),
         p.days.length > 1 ? daily(dim, name, p, colorOf(SPOT_DIMS[dim][0])) : null,
         block("見た人", D.bars(both(users.count), "c-access", "人")), block("見られた回数", D.bars(both(pv), "c-access", "回")),
-        block("このスポットへの流入", D.bars(FLOWS.map(([label, d]) => ({ label, value: users.count(d, name, p), text: num(pv(d, name, p)) + "回" })), "c-access", "人"), note(FLOW_NOTE)), note(LOGIN_NOTE));
+        block("流入経路", D.bars(FLOWS.map(([label, d]) => ({ label, value: users.count(d, name, p), text: num(pv(d, name, p)) + "回" })), "c-access", "人"), note(FLOW_NOTE)), note(LOGIN_NOTE));
     }
 
     /** スポット詳細の全閲覧数（回）。埋め込みMAPから開いた分と、それ以外に分ける。 */
@@ -449,6 +451,6 @@
     }
 
     return { items, answersOf, options: optionBars, freeText, VISIT, DIMS, csvButton, all, actions, posts, everyDay, applied, experienced, did, nameOf, dupNote, DUP_NOTE, WHEN, joinedIn, actsIn, members,
-      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, site: openSite, both: openBoth, visitor: openVisitor, moved: openMoved, pages: openPages, clicks: openClicks, dailySites, devicePairs, SITE_NOTE, DIRECT_NOTE, inflow: openInflow, isMap, survey: openSurvey, listed: openListed, range };
+      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, site: openSite, both: openBoth, visitor: openVisitor, moved: openMoved, pages: openPages, clicks: openClicks, dailySites, devicePairs, SITE_NOTE, DIRECT_NOTE, SEEN, FLOWS, FLOW_NOTE, inflow: openInflow, isMap, survey: openSurvey, listed: openListed, range };
   };
 })();

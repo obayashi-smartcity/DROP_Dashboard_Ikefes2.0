@@ -11,23 +11,28 @@
     const search = document.getElementById("spot-search");
     let period = null;
 
-    // スポット別ランキング。ボタン1つにつき、1つの数え方だけを棒グラフで見せる。[ボタンの名前, dash_users.csv・dash_pv.csv の dim, 色, 数え方の説明]
-    const SPOTS = [
-      ["みんまちDROPのスポット詳細の閲覧数順", "spot_page", "c-site", "みんまちDROPのスポット詳細画面を閲覧した回数と、閲覧した人数です。"],
-      ["イケフェス公式からの流入数順", "spot_map", "c-map", "スポットを指定したリンク（URLに event_id が付いたもの）から、埋め込みMAPを開いた回数と、開いた人数です。イケフェス公式ページの各スポットのリンクが中心で、検索やSNSなどから直接開いた分も少し含みます。"],
-      ["埋め込みMAP内のスポットタップ数順", "pin_spot", "c-map", "埋め込みMAPの中で、スポットのピンをタップ（クリック）した回数と、タップした人数です。同じピンをもう一度タップした分も数えています。リンクから開いたときに自動で表示された分は入りません。"],
+    // スポット別ランキング。上のボタンで見るものを選び、スポットごとに2〜3本の棒を並べる。並び順のボタンは、出している棒と同じ
+    const SEEN_NOTE = "「みんまちDROP（スポット詳細）」は、スポット詳細画面を閲覧した分です。「埋め込みMAP（イケフェス公式から）」は、スポットを指定したリンク（URLに event_id が付いたもの）から開いた分で、検索やSNSなどから直接開いた分も少し含みます。「埋め込みMAP（スポットをタップ）」は、地図の中でスポットのピンをタップ（クリック）した分です。";
+    const VIEWS = [
+      { label: "見た人", unit: "人", bars: X.SEEN, note: SEEN_NOTE },
+      { label: "見られた回数", unit: "回", bars: X.SEEN, note: SEEN_NOTE + "同じ人がもう一度見た分も数えています。" },
+      { label: "流入経路", unit: "人", bars: X.FLOWS, times: true, note: X.FLOW_NOTE + "棒の長さは人数で、回数を横に書いています。" },
     ];
-    let view = 0, wide = false;   // wide：全スポットを表示しているか
+    let view = VIEWS[0], sort = 0, wide = false;   // wide：全スポットを表示しているか
 
     function renderSpots() {
-      const [, dim, color, about] = SPOTS[view], word = search.value.trim().toLowerCase();
-      put("spot-sorts", SPOTS.map(([label], i) => h("button", { type: "button", class: "btn", "aria-pressed": String(i === view), onclick: () => { view = i; renderSpots(); } }, label)));
-      put("spot-about", about);
-      const ranked = users.keys(dim).map((name) => ({ name, n: users.count(dim, name, period), times: pv(dim, name, period) })).filter((s) => s.times).sort((a, b) => b.times - a.times || b.n - a.n);
+      const word = search.value.trim().toLowerCase(), of = view.unit === "回" ? pv : (dim, key, p) => users.count(dim, key, p);
+      const buttons = (list, on, pick) => list.map((label, i) => h("button", { type: "button", class: "btn", "aria-pressed": String(i === on), onclick: () => { pick(i); renderSpots(); } }, label));
+      put("spot-views", buttons(VIEWS.map((v) => v.label), VIEWS.indexOf(view), (i) => { view = VIEWS[i]; sort = 0; }));
+      put("spot-sorts", buttons(view.bars.map(([label]) => label + "の多い順"), sort, (i) => { sort = i; }));
+      put("spot-about", view.note);
+      const ranked = [...new Set(view.bars.flatMap(([, dim]) => users.keys(dim)))].map((name) => ({ name, n: view.bars.map(([, dim]) => of(dim, name, period)) }))
+        .filter((s) => s.n.some(Boolean)).sort((a, b) => b.n[sort] - a.n[sort] || D.sum(b.n, Number) - D.sum(a.n, Number));
       ranked.forEach((s, i) => { s.rank = i + 1; });
       put("spot-total", num(ranked.length) + "か所");
       const found = ranked.filter((s) => s.name.toLowerCase().includes(word)), shown = word || wide ? found : found.slice(0, 20);
-      put("spots", D.bars(shown.map((s) => ({ label: s.rank + ". " + s.name, value: s.times, text: num(s.n) + "人", pick: () => X.spot(s.name, period, dim, true) })), color, "回", ranked.length ? ranked[0].times : 1));
+      put("spots", shown.length ? D.pairs(shown.map((s) => ({ label: s.rank + ". " + s.name, parts: view.bars.map(([key, dim, color], i) => ({
+        key, color, value: s.n[i], text: view.times ? num(pv(dim, s.name, period)) + "回" : "", pick: s.n[i] ? () => X.spot(s.name, period, dim, view.unit === "回") : null })) })), view.unit) : D.bars([]));
       put("spot-more", shown.length < found.length ? [h("button", { type: "button", class: "btn btn-more", onclick: () => { wide = true; renderSpots(); } }, "すべて表示（" + num(found.length) + "件）")] : []);
     }
 

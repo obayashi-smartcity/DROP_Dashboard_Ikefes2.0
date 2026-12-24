@@ -28,19 +28,20 @@
     const rows = STAGES.flatMap((s) => KINDS.map(([kind, test], i) => ({
       s, kind, lead: !i, list: X.all.filter((p) => s.test(p) && test(p)), signups: X.all.filter((p) => isNew(p) && test(p)).length,
     })));
-    // 利用者の新規・既存は、端末の初回アクセスで分ける（会員の登録日とは別）。「判定できず」は、登録日不明の列に出す
-    const VISITORS = { "新規": "新規", "既存": "既存", "登録日不明": "判定できず" };
-    const visitors = (site) => (w) => users.count(site ? "site_visitor" : "visitor", (site ? site + "|" : "") + VISITORS[w], X.everyDay);
+    // 利用者の新規・既存は、端末の初回アクセスで分ける（会員の登録日とは別）。分けられない人は、会員の「登録日不明」と混ざらないように、表の下に書く
+    const UNKNOWN = "判定できず";
+    const visitors = (site) => (w) => users.count(site ? "site_visitor" : "visitor", (site ? site + "|" : "") + w, X.everyDay);
     const USERS = [
-      { users: "利用者（人）", n: users.count("all", "all", X.everyDay), open: () => X.users(), of: visitors(""), openOf: (w) => X.visitor(VISITORS[w]), lead: true },
-      ...D.SITES.map((s) => ({ users: s.key, n: users.count("site", s.key, X.everyDay), open: () => X.site(s.key), of: visitors(s.key), openOf: (w) => X.visitor(VISITORS[w], X.everyDay, s.key) })),
+      { users: "利用者（人）", n: users.count("all", "all", X.everyDay), open: () => X.users(), of: visitors(""), openOf: (w) => X.visitor(w), lead: true },
+      ...D.SITES.map((s) => ({ users: s.key, n: users.count("site", s.key, X.everyDay), open: () => X.site(s.key), of: visitors(s.key), openOf: (w) => X.visitor(w, X.everyDay, s.key) })),
       { users: "両方を利用", n: D.bothOf(users, X.everyDay), open: () => X.both(), of: (w) => sum(D.SITES, (s) => visitors(s.key)(w)) - visitors("")(w) },
     ];
     /** 利用者の行のマス。両方を利用は、足し引きで求めた数なので、新規・既存の内訳は開けない。 */
     const userCell = (r, column) => {
       if (column === "合計") return link(r.n, r.open);
+      if (column === "登録日不明") return h("span", { class: "zero" }, "—");
       const n = r.of(column);
-      return [r.openOf ? link(n, () => r.openOf(column)) : num(n), column === "登録日不明" ? h("small", { class: "cell-rate" }, VISITORS[column]) : null];
+      return r.openOf ? link(n, () => r.openOf(column)) : num(n);
     };
     /** 1つのマス。割合は、登録者と比べられる「合計」と「新規」の列にだけ出す（投稿の1人あたりは全部の列）。 */
     const cell = (r, column, test) => {
@@ -59,6 +60,8 @@
     ], all, 0);
     table.querySelectorAll("tbody tr").forEach((tr, i) => tr.classList.toggle("is-lead", Boolean(all[i].lead)));
     put("split", table);
+    const [whole, ...parts] = USERS.map((r) => ({ name: r.users, n: r.of(UNKNOWN), open: r.openOf }));
+    put("unknown", "利用者のうち ", link(whole.n, () => whole.open(UNKNOWN)), "人は、GAに初回アクセスの記録がなく、新規か既存かを判定できません（" + parts.map((x) => x.name + " " + num(x.n) + "人").join("、") + "）。合計にだけ入れています。会員の「登録日不明」とは別の数字です。");
 
     // ---- 特典への応募 ----
     const posted = has("投稿"), stamped = has("スタンプ");

@@ -125,7 +125,7 @@
     return series ? h("div", {}, legend(series), h("div", { class: "columns-scroll" }, chart)) : chart;
   }
 
-  /** 2本1組の横棒。items = [{ label, parts: [{ key, color, value, text, pick }] }]。棒の長さは、全部の中の最大値にそろえる。 */
+  /** 2〜3本1組の横棒。items = [{ label, parts: [{ key, color, value, text, pick }] }]。棒の長さは、全部の中の最大値にそろえる。 */
   function pairs(items, unit) {
     const max = Math.max(1, ...items.flatMap((x) => x.parts.map((p) => p.value)));
     return h("div", {}, legend(items.length ? items[0].parts : SITES), h("div", { class: "pairs" }, items.map((x) => h("div", { class: "pair" }, h("h4", {}, x.label),
