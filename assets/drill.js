@@ -257,18 +257,19 @@
       parts: SITES.map((s) => ({ ...s, value: users.count("site_device", s.key + "|" + key, p), text: "閲覧 " + num(pv("site_device", s.key + "|" + key, p)) + "回", pick: () => openDevice(key, p, s.key) })).map((x) => ({ ...x, pick: x.value ? x.pick : null })) }))
       .filter((x) => x.all).sort((a, b) => b.all - a.all), "人");
     const members = (p, test = () => true) => all.filter((x) => x.visits.some((v) => p.has(v.date) && test(v)));
-    /** スポット別の項目。[サイト, 人数の説明] */
-    const SPOT_DIMS = { spot_page: [DROP, "みんまちDROPで見た人"], spot_map: [MAP, "埋め込みMAPで開いた人"], pin_spot: [MAP, "埋め込みMAPでピンを押した人"], moved_spot: [DROP, "埋め込みMAPから移動した人"] };
+    /** スポット別の項目。[サイト, 人数の説明, 回数の説明] */
+    const SPOT_DIMS = { spot_page: [DROP, "みんまちDROPで見た人", "みんまちDROPでの閲覧"], spot_map: [MAP, "埋め込みMAPで開いた人", "埋め込みMAPで開いた回数"],
+      pin_spot: [MAP, "埋め込みMAPでピンを押した人", "埋め込みMAPでピンを押した回数"], moved_spot: [DROP, "埋め込みMAPから移動した人", "埋め込みMAPから移動した閲覧"] };
     const PIN_NOTE = "埋め込みMAPの中でピンを押した回数です（GAの pin_click）。同じピンをもう一度押した分も数えています。閲覧数には入れていません。";
     /** ピンを押した回数の多いスポット。func を渡すと、その開き方の地図で押した分だけ。 */
     const topPins = (p, func = "") => {
       const list = users.keys("pin_spot").map((name) => [name, pv(func ? "pin_func_spot" : "pin_spot", (func ? func + "|" : "") + name, p)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 10);
-      return block("よく見られたスポット（上位10、ピンを押した回数）", D.bars(list.map(([name, value]) => ({ label: name, value, pick: () => openSpot(name, p, "pin_spot") })), "c-map", "回"), note(PIN_NOTE));
+      return block("よく見られたスポット（上位10、ピンを押した回数）", D.bars(list.map(([name, value]) => ({ label: name, value, pick: () => openSpot(name, p, "pin_spot", true) })), "c-map", "回"), note(PIN_NOTE));
     };
     /** スポットの棒。dim は SPOT_DIMS のどれか */
     const topSpots = (dim, p, count = (k) => users.count(dim, k, p), unit = "人") => {
       const list = users.keys(dim).map((k) => [k, count(k)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 10);
-      return D.bars(list.map(([name, value]) => ({ label: name, value, pick: () => openSpot(name, p, dim) })), colorOf(SPOT_DIMS[dim][0]), unit);
+      return D.bars(list.map(([name, value]) => ({ label: name, value, pick: () => openSpot(name, p, dim, unit === "回") })), colorOf(SPOT_DIMS[dim][0]), unit);
     };
     const actsIn = (type, p) => actions.filter((a) => a.type === type && p.has(a.day));
     const joinedIn = (p) => all.filter((x) => x.when === "新規" && p.has(x.joined));
@@ -341,11 +342,11 @@
     /** スポット別の流入。[見出し, dash_users.csv の dim] */
     const FLOWS = [["イケフェス公式 → 埋め込みMAP", "spot_map"], ["埋め込みMAP → みんまちDROP", "moved_spot"]];
     const FLOW_NOTE = "「イケフェス公式 → 埋め込みMAP」は、スポットを指定したリンクから開いた人です。「埋め込みMAP → みんまちDROP」は、「Read more」からスポット詳細を開いた人です。";
-    /** スポットの内訳。先頭には、dim（SPOT_DIMS のどれか）の人数を出す。 */
-    function openSpot(name, p = everyDay, dim = "spot_page") {
+    /** スポットの内訳。先頭には、dim（SPOT_DIMS のどれか）の人数と回数を出す。times を true にすると回数を大きく出す（回数の棒から開いたとき）。 */
+    function openSpot(name, p = everyDay, dim = "spot_page", times = false) {
       const at = (type) => actions.filter((a) => a.type === type && a.spot === name && p.has(a.day));
       const both = (of) => [["みんまちDROP", "spot_page"], ["埋め込みMAP（リンクで開いた）", "spot_map"], ["埋め込みMAP（ピンを押した）", "pin_spot"]].map(([label, d]) => ({ label, value: of(d, name, p) }));
-      push((range(p) ? range(p) : "") + name, total(users.count(dim, name, p), "人", SPOT_DIMS[dim][1]),
+      push((range(p) ? range(p) : "") + name, times ? total(pv(dim, name, p), "回", SPOT_DIMS[dim][2] + "　" + num(users.count(dim, name, p)) + "人") : total(users.count(dim, name, p), "人", SPOT_DIMS[dim][1] + "　" + num(pv(dim, name, p)) + "回"),
         links([...["スタンプ", "投稿"].map((type) => [type, at(type).length, "件", () => openActions(name + "：" + type, type, at(type))])]),
         p.days.length > 1 ? daily(dim, name, p, colorOf(SPOT_DIMS[dim][0])) : null,
         block("見た人", D.bars(both(users.count), "c-access", "人")), block("見られた回数", D.bars(both(pv), "c-access", "回")),

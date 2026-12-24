@@ -36,11 +36,13 @@
     </section>
     <section class="section">
       <div class="section-heading"><h2>スポット別ランキング <small id="spot-total"></small></h2>
-        <div class="seg seg-sub" id="spot-sorts" role="group" aria-label="並べ替え"></div>
+        <div class="seg seg-sub" id="spot-sorts" role="group" aria-label="数え方"></div>
         <input class="input input-search" type="search" id="spot-search" placeholder="スポット名で探す" aria-label="スポット名で探す"></div>
       <div class="section-body">
+        <p class="note" id="spot-about"></p>
         <div id="spots"></div>
-        <p class="note">今年のイケフェスのスポットだけを数えています。みんまちDROPと埋め込みMAPの両方で見た人は、どちらにも数えています。<br>埋め込みMAPは、イケフェス公式ページなどの、スポットを指定したリンクから開いた分と、地図の中でピンを押した分を、分けて数えています。ピンは、同じピンをもう一度押した分も数えています（GAの pin_click）。</p>
+        <div id="spot-more"></div>
+        <p class="note">今年のイケフェスのスポットだけを数えています。棒の長さは回数です。人数は端末の数で、同じ人が何度見ても1人です。スポットを押すと、3つの数え方の数字を並べて見られます。</p>
       </div>
     </section>
   </main>
