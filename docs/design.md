@@ -71,7 +71,7 @@
 |---|---|
 | `all`、`device`、`login`、`visitor` | 入れない |
 | `site`、`site_device`、`site_visitor`、`func`、`func_device` | みんまちDROPの行には入れ、埋め込みMAPの行には入れない |
-| `spot_page`（みんまちDROPで見たスポット）、`moved`・`moved_spot`（埋め込みMAPからの移動） | 入れる |
+| `spot_page`（みんまちDROPでスポット詳細を見たスポット。投稿一覧をスポットで絞ったページは入れない）、`moved`・`moved_spot`（埋め込みMAPからの移動） | 入れる |
 | `spot_map`（スポットを指定したリンクで開いた埋め込みMAP。合計は `func` の「マップ内スポット情報」）、`pin`・`pin_spot`・`pin_func_spot`（ピンを押した人） | 入れない |
 
 ## 表

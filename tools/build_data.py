@@ -280,6 +280,8 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pi
         r["any_spot"] = eid if r["func"] in ("スポット閲覧", *MAP_FUNCS) else ""
         # スポット別に数えるときのID。埋め込みMAPの URL に小文字で書かれた event_id は、元の列では空になっているので補う
         r["spot_id"] = r["eid"] or (parse_qs(r["query"])["event_id"][0].upper() if r["func"] == MAP_SPOT and not eid else "")
+        if r["func"] not in ("スポット閲覧", MAP_SPOT):
+            r["spot_id"] = ""   # スポット別に数えるのは、スポット詳細と、スポットを指定して開いた埋め込みMAPだけ（投稿一覧をスポットで絞ったページは入れない）
     pub = [r for r in ga if not r["op"]]   # 運営を除いた閲覧。利用者数は端末（user_pseudo_id）で数える
 
     # --- 期間で絞り込める利用者数：「どの日に来たか」の組み合わせごとの端末数 ---
