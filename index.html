@@ -19,14 +19,31 @@
 </head>
 <body class="is-pending">
   <main class="page">
+    <section class="metrics cols-4" id="users" aria-label="利用者"></section>
     <section class="metrics cols-6" id="kpis" aria-label="主な数字"></section>
     <section class="section">
       <div class="section-heading"><h2>日別の利用者（人）</h2></div>
       <div class="section-body">
         <div id="trend-users"></div>
-        <p class="note">色の濃い棒が開催日（10/24・25）です。利用者は、運営と、地図から別のタブで開いたときの重複を除き、端末ごとに1人と数えています。</p>
+        <p class="note">色の濃い棒が開催日（10/24・25）です。利用者は、運営を除き、端末ごとに1人と数えています。<br>埋め込みMAPは、イケフェス公式ページ用の地図です。みんまちDROPは、それ以外のすべてのページです。両方を使った人は、どちらにも数えています（利用者＝みんまちDROP＋埋め込みMAP−両方を利用）。</p>
       </div>
     </section>
+    <div class="split">
+    <section class="section">
+      <div class="section-heading"><h2>利用者の新規・既存</h2></div>
+      <div class="section-body">
+        <div id="visitors"></div>
+        <p class="note">新規は、10/19以降に初めて使った人です。既存は、その前から使っている人です（GAの初回アクセスの記録で分けています）。判定できない人は、初回アクセスの記録がない人です。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>利用アカウント</h2></div>
+      <div class="section-body">
+        <div id="accounts"></div>
+        <p class="note">期間中に、ログイン・登録・投稿などの記録がある会員です。新規は、10/19以降に登録した人です（中之島版から登録した人を含む）。そのほかは、データベースに直接追加した建物ホストのアカウントで、登録日がありません。</p>
+      </div>
+    </section>
+    </div>
     <section class="section">
       <div class="section-heading"><h2>日別の登録・投稿・スタンプ・いいね！</h2></div>
       <div class="section-body">

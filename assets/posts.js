@@ -1,4 +1,4 @@
-/** 投稿・いいね！：投稿マップ、投稿の一覧（並べ替えがランキングを兼ねる） */
+/** 投稿・いいね！：投稿マップ、投稿の一覧（並べ替えがランキングを兼ねる）、建物ホストの投稿の比較 */
 (() => {
   "use strict";
   const D = window.Dashboard;
@@ -18,11 +18,14 @@
   const dateTime = (p) => h("time", {}, p.when);
   const text = (p) => h("p", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x)));
 
+  /** 昨年の建物ホストの投稿の、昨年と今年の数 */
+  const pastFacts = (p) => h("span", { class: "post-years" }, [["今年", "2026"], ["昨年", "2025"]].map(([label, y]) => h("span", {}, h("b", {}, label), " 閲覧 ", h("strong", {}, num(p["pv_" + y])), "　いいね！ ", h("strong", {}, num(p["likes_" + y])))));
+
   function card(p) {
     return h("button", { type: "button", class: "post", title: "写真を大きく表示", onclick: () => openPost(p) },
       h("span", { class: "post-media" }, photo(p.thumb, "", "post-photo")),
       h("span", { class: "post-body" }, h("strong", {}, author(p)), dateTime(p),
-        h("span", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x))), facts(p)));
+        h("span", { class: "post-text" }, p.phrases.map((x) => h("span", {}, x))), p.years ? pastFacts(p) : facts(p)));
   }
 
   /** 元の画像を、縦横比を保ったままモーダルで見せる。読み込めないときは小さい画像を使う。 */
@@ -30,7 +33,7 @@
     const image = photo(p.image, p.account + "の投稿写真", "") || photo(p.thumb, p.account + "の投稿写真", "");
     if (image) image.onerror = () => { image.onerror = null; image.src = p.thumb; };
     put("post-dialog-body", h("div", { class: "post-dialog-media" }, image),
-      h("div", { class: "post-dialog-text" }, h("strong", {}, author(p)), dateTime(p), text(p), p.spot ? h("p", { class: "post-spot" }, p.spot) : null, facts(p),
+      h("div", { class: "post-dialog-text" }, h("strong", {}, author(p)), dateTime(p), text(p), p.spot ? h("p", { class: "post-spot" }, p.spot) : null, p.years ? pastFacts(p) : facts(p),
         p.who ? h("button", { type: "button", class: "btn", onclick: () => { document.getElementById("post-dialog").close(); X.person(p.who); } }, "この人のまとめを見る") : null));
     document.getElementById("post-dialog").showModal();
   }
@@ -54,6 +57,53 @@
       const [s, n] = mid("lat"), [w, e] = mid("lng");
       map.fitBounds([[s, w], [n, e]], { padding: [24, 24], maxZoom: 16 });
     }
+  }
+
+  /** 建物ホストの投稿の比較。上は、今年の期間中の「昨年の投稿」と「今年の投稿」。下は、「昨年の投稿」の昨年と今年。hosts は今年の投稿の一覧 */
+  function drawHosts(t, hosts, meta) {
+    const total = new Map(t("past_hosts_total").map((r) => [r.label, r])), at = (label, y) => total.get(label)[y];
+    const span = (y) => D.md(String(at("開始日", y))) + "〜" + D.md(String(at("終了日", y))) + "（" + at("日数", y) + "日間）";
+    const facts_ = [...total.values()].filter((r) => !["投稿", "開始日", "終了日", "日数"].includes(r.label));
+    const compare = (cols, rows) => D.table([{ label: "", cell: (r) => r.label }, ...cols.map(([label, y]) => ({ label, cell: (r) => [h("strong", {}, typeof r[y] === "string" ? r[y] : num(r[y])), r.unit] }))], rows, 0);
+    /** 1件あたりの値の行。投稿の数が違うもの同士を比べるために添える */
+    const each = (label, unit) => ({ label: "投稿1件あたりの" + label, unit, ...Object.fromEntries(["y2026", "new2026"].map((y) => [y, (at(label, y) / at("投稿", y)).toFixed(1)])) });
+    const most = (y) => { const n = at("1人が付けた最多のいいね！", y), all = at("いいね！", y); return n > all / 2 ? "いいね！" + num(all) + "件のうち " + num(n) + "件は、1人が付けたものです。" : ""; };
+    const views = t("past_hosts_views").map((r) => ({ ...r, date: String(r.date) }));
+    const chart = (label, posts, y) => h("div", { class: "mini" }, h("h3", {}, label, h("small", {}, "回")),
+      D.columns({ days: D.daysOf({ start: at("開始日", y), end: at("終了日", y) }), mainDays: D.mainDaysOf(meta), unit: "回", color: "c-post", small: true, value: (d) => D.sum(views.filter((r) => r.posts === posts && r.date === d), (r) => r.views) }));
+    /** 並べ替えできるカードの一覧。はじめは8件だけ出す。orders = [[見出し, 値を返す関数]] */
+    const cards = (id, orders) => {
+      let list = [], order = orders[0], all = false;
+      const draw = () => {
+        put(id + "-sorts", orders.map((o) => h("button", { type: "button", class: "btn", "aria-pressed": String(o === order), onclick: () => { order = o; draw(); } }, o[0])));
+        const sorted = [...list].sort((a, b) => order[1](b) - order[1](a) || b.pv - a.pv || b.likes - a.likes);
+        put(id + "-list", (all ? sorted : sorted.slice(0, 8)).map(card));
+        put(id + "-more", all || list.length <= 8 ? [] : [h("button", { type: "button", class: "btn btn-more", onclick: () => { all = true; draw(); } }, "すべて表示（" + num(list.length) + "件）")]);
+      };
+      return (items) => { list = items; all = false; draw(); };
+    };
+    const old = t("past_hosts").map((p) => ({ ...p, pv: p.pv_2026, likes: p.likes_2026, account: String(p.account), phrases: String(p.text).split("\t"), when: String(p.at).slice(0, 4) + "/" + formatTime(String(p.at)) }));
+
+    // ---- 今年の期間中：昨年の投稿と、今年の投稿 ----
+    put("host-span", "今年 " + span("y2026"));
+    const [views_, likes_] = ["閲覧", "いいね！"].map((label) => facts_.findIndex((r) => r.label === label));
+    put("host-total", compare([["昨年の投稿", "y2026"], ["今年の投稿", "new2026"]],
+      [total.get("投稿"), ...facts_.slice(views_, likes_), each("閲覧", "回"), ...facts_.slice(likes_), each("いいね！", "件")]));
+    put("host-note", "運営を除いています。今年の投稿は、公開されているものだけです。期間中に投稿されたため、投稿日より前の閲覧はありません。" + [["昨年", "y2026"], ["今年", "new2026"]].map(([label, y]) => most(y) && label + "の投稿への" + most(y)).join(""));
+    put("host-days", chart("昨年の投稿の日別の閲覧", "昨年の投稿", "y2026"), chart("今年の投稿の日別の閲覧", "今年の投稿", "new2026"));
+    const SETS = [["今年の建物ホスト投稿", hosts], ["昨年の建物ホスト投稿", old]], show = cards("host", [["今年の閲覧の多い順", (p) => p.pv], ["今年のいいね！の多い順", (p) => p.likes]]);
+    const choose = (set) => {
+      put("host-posts", SETS.map((s) => h("button", { type: "button", class: "btn", "aria-pressed": String(s === set), onclick: () => choose(s) }, s[0] + "（" + num(s[1].length) + "件）")));
+      show(set[1]);
+    };
+    choose(SETS[0]);
+
+    // ---- 昨年の投稿：昨年と今年 ----
+    put("past-count", num(at("投稿", "y2026")) + "件");
+    put("past-total", compare([["昨年 " + span("y2025"), "y2025"], ["今年 " + span("y2026"), "y2026"]], facts_));
+    put("past-note", "運営を除いています。今年は期間が2日短いことに注意してください。" + (most("y2026") && "今年の" + most("y2026")));
+    put("past-days", chart("昨年の日別の閲覧", "昨年の投稿", "y2025"), chart("今年の日別の閲覧", "昨年の投稿", "y2026"));
+    cards("past", [["今年の閲覧", "pv_2026"], ["昨年の閲覧", "pv_2025"], ["今年のいいね！", "likes_2026"], ["昨年のいいね！", "likes_2025"]].map(([label, k]) => [label + "の多い順", (p) => p[k]]))(old.map((p) => ({ ...p, years: true })));
   }
 
   D.start((t, meta) => {
@@ -88,6 +138,7 @@
       // 枠が表示されてから描く（読み込み中は枠が隠れていて、大きさが決まらないため）
       if (redraw) setTimeout(() => { drawMap(list); map && map.invalidateSize(); }, 0);
     }
+    drawHosts(t, all.filter((p) => p.kind === "建物ホスト"), meta);
     search.oninput = () => { shown = PAGE_SIZE; render(); };
     D.periodFilter(document.getElementById("filter"), meta, (p) => { period = p; shown = PAGE_SIZE; render(); });
   });

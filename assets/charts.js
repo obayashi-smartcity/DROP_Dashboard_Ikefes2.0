@@ -6,7 +6,8 @@
 
   const numberFormat = new Intl.NumberFormat("ja-JP");
   const num = (v) => (typeof v === "number" && isFinite(v) ? numberFormat.format(v) : "—");
-  const pct = (a, b, digits = 0) => (b ? ((a / b) * 100).toFixed(digits) + "%" : "—");
+  /** 割合。0ではないのに「0%」になるときは、小数1桁まで出す。 */
+  const pct = (a, b, digits = 0) => (b ? ((a / b) * 100).toFixed(a && a / b < 0.005 ? Math.max(1, digits) : digits) + "%" : "—");
   const sum = (list, f = (x) => x) => list.reduce((s, x) => s + f(x), 0);
 
   // ---- 日付・期間 ----
@@ -72,6 +73,16 @@
     };
   }
 
+  // ---- みんまちDROPと、埋め込みMAP（別々のサイトとして数え、この順に並べて見せる） ----
+
+  const MAP = "埋め込みMAP", DROP = "みんまちDROP";
+  const SITES = [{ key: DROP, color: "c-site" }, { key: MAP, color: "c-map" }];
+  /** 埋め込みMAPの開き方（dash_users.csv の func）。これ以外の機能は、みんまちDROPのもの */
+  const MAP_FUNCS = ["マップ内スポット情報", "埋め込みMAPそのもの"];
+  /** 期間内に両方を使った人。合計＝みんまちDROP＋埋め込みMAP−両方 */
+  const bothOf = (users, period) => sum(SITES, (s) => users.count("site", s.key, period)) - users.count("all", "all", period);
+  const legend = (items = SITES) => h("ul", { class: "legend" }, items.map((s) => h("li", { class: s.color }, s.label || s.key)));
+
   // ---- 部品 ----
 
   /** 押せる部品に重ねる透明なボタン。pick がなければ何も置かない。 */
@@ -80,10 +91,10 @@
   /** 画像。http(s) 以外の URL は使わない。 */
   const photo = (url, alt, cls) => (/^https?:\/\//.test(url) ? h("img", { src: url, alt, class: cls, loading: "lazy", onerror: (e) => e.target.classList.add("is-broken") }) : null);
 
-  /** 数字のタイル。target があれば達成率の棒を付ける。 */
-  function metric({ label, value, unit, sub, target, color, pick }) {
+  /** 数字のタイル。target があれば達成率の棒、mark があれば見出しに色の印を付ける。 */
+  function metric({ label, value, unit, sub, target, color, mark, pick }) {
     const body = [
-      h("span", { class: "metric-label" }, label),
+      h("span", { class: "metric-label" }, mark ? h("i", { class: "mark " + mark }) : null, label),
       h("strong", { class: "metric-value" }, num(value)),
       h("span", { class: "metric-unit" }, unit),
       target ? h("div", { class: "progress metric-progress", "aria-hidden": "true" },
@@ -94,29 +105,48 @@
     return h("div", { class: "metric" + (pick ? " is-pick" : "") }, body, hit(pick, label + " " + num(value) + unit));
   }
 
-  /** 日別の縦棒。days は日付の配列、value(日付) は値。値は棒の上に直接書く。pick(日付) は押したときの動き。 */
-  function columns({ days, value, unit, color, mainDays = [], small, pick }) {
-    const values = days.map(value);
-    const max = Math.max(1, ...values);
-    return h("ol", { class: "columns" + (small ? " is-small" : "") }, days.map((d, i) => {
-      const main = mainDays.includes(d);
-      return h("li", { class: "column" + (main ? " is-main" : "") + (pick && values[i] ? " is-pick" : ""), title: md(d) + "（" + weekday(d) + "）" + (main ? " 開催日" : "") + "：" + num(values[i]) + unit },
-        h("span", { class: "column-plot" },
+  /**
+   * 日別の縦棒。days は日付の配列、value(日付) は値。値は棒の上に直接書く。pick(日付) は押したときの動き。
+   * series（[{ key, color, value(日付) }]）を渡すと、1日に2本を並べる。そのときの value は、押せる範囲に付ける合計の数。
+   * stacked（series と同じ形）を渡すと、1本の棒を色分けして積む。棒の上の数は value（合計）。
+   */
+  function columns({ days, value, unit, color, series, stacked, mainDays = [], small, pick }) {
+    const lines = series || [{ color, value }];
+    const max = Math.max(1, ...days.flatMap((d) => lines.map((s) => s.value(d))));
+    const chart = h("ol", { class: "columns" + (small ? " is-small" : "") + (series ? " is-paired" : "") }, days.map((d) => {
+      const main = mainDays.includes(d), n = value(d), values = lines.map((s) => s.value(d));
+      const text = series ? series.map((s, i) => s.key + " " + num(values[i]) + unit).join("、") + "、合計 " + num(n) + unit
+        : num(n) + unit + (stacked && n ? "（" + stacked.filter((s) => s.value(d)).map((s) => s.key + " " + num(s.value(d))).join("、") + "）" : "");
+      return h("li", { class: "column" + (main ? " is-main" : "") + (pick && n ? " is-pick" : ""), title: md(d) + "（" + weekday(d) + "）" + (main ? " 開催日" : "") + "：" + text },
+        h("span", { class: "column-set" }, lines.map((s, i) => h("span", { class: "column-plot" },
           h("span", { class: "column-value" + (values[i] ? "" : " is-zero") }, num(values[i])),
-          h("span", { class: "column-bar " + color, style: "height:" + (values[i] / max) * 100 + "%" })),
+          stacked ? h("span", { class: "column-bar is-stacked", style: "height:" + (values[i] / max) * 100 + "%" }, stacked.filter((x) => x.value(d)).map((x) => h("span", { class: x.color, style: "flex-grow:" + x.value(d) })))
+            : h("span", { class: "column-bar " + s.color, style: "height:" + (values[i] / max) * 100 + "%" })))),
         h("span", { class: "column-label" }, md(d), h("small", {}, weekday(d))),
-        hit(pick && values[i] ? () => pick(d) : null, md(d) + " " + num(values[i]) + unit));
+        hit(pick && n ? () => pick(d) : null, md(d) + " " + text));
     }));
+    if (stacked) return h("div", {}, legend(stacked), chart);
+    return series ? h("div", {}, legend(series), h("div", { class: "columns-scroll" }, chart)) : chart;
   }
 
-  /** 横棒の一覧。items = [{ label, note, value, text, pick }]。並び順は呼び出し側で決める。full は棒が満杯になる値（省くと最大値）。 */
+  /** 2〜3本1組の横棒。items = [{ label, parts: [{ key, color, value, text, pick }] }]。棒の長さは、全部の中の最大値にそろえる。 */
+  function pairs(items, unit) {
+    const max = Math.max(1, ...items.flatMap((x) => x.parts.map((p) => p.value)));
+    return h("div", {}, legend(items.length ? items[0].parts : SITES), h("div", { class: "pairs" }, items.map((x) => h("div", { class: "pair" }, h("h4", {}, x.label),
+      x.parts.map((p) => h("div", { class: "pair-row" + (p.pick ? " is-pick" : ""), title: x.label + " " + p.key + "：" + num(p.value) + unit },
+        h("div", { class: "bar-track" }, h("span", { class: "bar-seg " + p.color, style: "width:" + (p.value / max) * 100 + "%" })),
+        h("div", { class: "bars-value" }, h("strong", {}, num(p.value)), unit, p.text ? h("small", {}, p.text) : null),
+        hit(p.pick, x.label + " " + p.key + " " + num(p.value) + unit)))))));
+  }
+
+  /** 横棒の一覧。items = [{ label, note, value, text, pick }]。並び順は呼び出し側で決める。項目に color があれば、その棒だけ色を変える。full は棒が満杯になる値（省くと最大値）。 */
   function bars(items, color, unit, full) {
     if (!items.length) return h("p", { class: "empty-state" }, "この条件に当てはまるデータはありません。期間や条件を変えてください。");
     const max = full || Math.max(1, ...items.map((x) => x.value));
     return h("div", { class: "bars" }, items.map((x) =>
       h("div", { class: "bars-row" + (x.pick ? " is-pick" : ""), title: x.label + "：" + num(x.value) + unit },
         h("div", { class: "bars-label" }, x.label, x.note ? h("small", {}, x.note) : null),
-        h("div", { class: "bar-track" }, h("span", { class: "bar-seg " + color, style: "width:" + (x.value / max) * 100 + "%" })),
+        h("div", { class: "bar-track" }, h("span", { class: "bar-seg " + (x.color || color), style: "width:" + (x.value / max) * 100 + "%" })),
         h("div", { class: "bars-value" }, h("strong", {}, num(x.value)), unit, x.text ? h("small", {}, x.text) : null),
         hit(x.pick, x.label + " " + num(x.value) + unit))));
   }
@@ -171,5 +201,5 @@
   const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes.flat());
   const mainDaysOf = (meta) => String(meta.event_days).split("|");
 
-  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, bars, donut, shares, table, put, mainDaysOf });
+  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, pairs, legend, bars, MAP, DROP, SITES, MAP_FUNCS, bothOf, donut, shares, table, put, mainDaysOf });
 })();
