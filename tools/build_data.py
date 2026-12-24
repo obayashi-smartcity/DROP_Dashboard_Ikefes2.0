@@ -1,7 +1,7 @@
 """ダッシュボード表示用の小さい集計CSV（dash_*.csv）を作る。
 
 使い方（Python 3.12。追加のインストールは不要）：
-    py -3.12 tools/build_data.py <元データのフォルダー> <出力フォルダー> --clicks <CSV> --past-ga <CSV> --past-marts <フォルダー> [ほかのオプション]
+    py -3.12 tools/build_data.py <元データのフォルダー> <出力フォルダー> --clicks <CSV> --pins <CSV> --past-ga <CSV> --past-marts <フォルダー> [ほかのオプション]
 
 元データのフォルダー：mart_ga / mart_user / mart_drop / mart_inspiration / mart_stamp の各CSV、対面参加者リスト（イベント参加user_id.txt）、データ連携Excel、アンケート分析用Excel
 - --ga：mart_ga の CSV（page_view と first_visit の行が必要。省くと、元データのフォルダーの mart_ga.csv）
@@ -9,6 +9,7 @@
 - --users：mart_user の CSV（省くと、元データのフォルダーの mart_user.csv）
 - --moved：アカウントの移行先と、元のアカウントの組（new_account_id, old_account_id の CSV）。restore_accounts を参照
 - --clicks：埋め込みMAPの read_more_click の CSV（リンク先を切り替える前の分も入れる）
+- --pins：埋め込みMAPの pin_click（ピンを押した記録）の CSV
 - --past-ga：昨年の建物ホストの投稿の、昨年の閲覧の CSV
 - --past-marts：昨年の投稿も入った mart_drop.csv と mart_inspiration.csv のフォルダー
 
@@ -223,7 +224,7 @@ def spot_name(names, fallback, eid):
 
 # ---- 集計 ----
 
-def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, past_ga_file, past_marts):
+def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pins_file, past_ga_file, past_marts):
     ga_rows = read_csv(ga_file)
     ga_all = [r for r in ga_rows if r["event_name"] == "page_view"]
     visits = [r for r in ga_rows if r["event_name"] == "first_visit" and r["collab_event_name"] == EVENT
@@ -328,6 +329,16 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
                                      *([("moved", "all", True)] if r["from_map"] else []), *([("moved_spot", spot, True)] if r["from_map"] and spot else [])):
             seen(dim, key, r, with_twice)
             pv[(dim, key, day)] += 1
+    # 埋め込みMAPの中でピンを押した記録。ページの閲覧ではないので、閲覧数や利用者には足さず、別の項目にする
+    pins = [r for r in read_csv(pins_file) if not is_true(r["is_operation_member"]) and r["event_date_jp"] in BIT]
+    if not pins or any(not r["click_event_id"] for r in pins):
+        raise SystemExit(f"{pins_file.name} に期間中の記録がないか、click_event_id が空の行があります。取り出し直してください")
+    for r in pins:
+        u = urlsplit(r["page_location"])
+        r["func"], r["spot"] = func_of(u.path, u.query), spot_name(names, fallback, r["click_event_id"])   # func は、押したときの地図の開き方
+        for dim, key in (("pin", "all"), ("pin", r["func"]), ("pin_spot", r["spot"]), ("pin_func_spot", r["func"] + "|" + r["spot"])):
+            seen(dim, key, r)
+            pv[(dim, key, r["event_date_jp"])] += 1
     # users：1行＝1項目。days は「mask:端末数」を空白でつないだもの
     write("users", ["dim", "key", "days"],
           [(dim, key, " ".join(f"{m}:{n}" for m, n in sorted(Counter(devices.values()).items()))) for (dim, key), devices in masks.items()])
@@ -340,7 +351,7 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
         r["referrer"] = "" if r["entry"] == NOT_MAP else referrer_of(r["page_referrer"])   # 埋め込みMAPは流入の種類が1つなので、参照元も分ける
     write("inflow", ["date", "category", "source", "entry", "landing", "referrer", "users"],
           [(*k, n) for k, n in sorted(Counter(tuple(r[c] for c in ("event_date_jp", "inflow_category", "source_description", "entry", "landing", "referrer")) for r in first.values()).items())])
-    write_devices(lambda name, *rest: write(name, *rest, prefix="list_"), pub, first, twice, logged_in, visitor,
+    write_devices(lambda name, *rest: write(name, *rest, prefix="list_"), pub, pins, first, twice, logged_in, visitor,
                   lambda r: spot_name(names, fallback, r["spot_id"]) if r["spot_id"] else "")
 
     # --- 埋め込みMAPの「Read more」のクリック（リンク先ごと。期間の前の分もある） ---
@@ -511,6 +522,7 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
              "　両方": len(masks[("site", MAP)]) + len(masks[("site", DROP)]) - len(masks[("all", "all")]), "埋め込みMAPから移動した人": len(masks[("moved", "all")]),
              **{f"利用者：{k}": len(masks[("visitor", k)]) for k in ("新規", "既存", "判定できず")},
              **{f"クリック：{k[0]}": f"{len(v)}回 {len(set(v))}人" for k, v in sorted(groups_clicks.items()) if k[1] == "合計"},
+             "ピンを押した": f"{len(pins)}回 {len(masks[('pin', 'all')])}人（重複の端末を除く）",
              "対面参加者以外の一般（user_id）": len(known - listed), "対面参加者リスト": len(listed & set(people)),
              "スポットPV（運営を除く）": sum(1 for r in pub if r["eid"]),
              "投稿の閲覧PV（運営を除く）": sum(1 for r in ga_all if not r["op"] and r["artwork_id_extracted_from_page_location"] in this_year),
@@ -520,7 +532,7 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
              "埋め込みMAPだけの一般（端末）": len(general - known), "投稿の閲覧PV（運営を含む）":
              sum(1 for r in ga_all if r["artwork_id_extracted_from_page_location"] in this_year),
              **{f: n for f, n in Counter(r["func"] for r in ga).items()}}
-    verify(out, users, [*ga_rows, *clicks, *read_csv(past_ga_file)])
+    verify(out, users, [*ga_rows, *clicks, *pins, *read_csv(past_ga_file)])
     return written, check, total
 
 
@@ -598,10 +610,10 @@ def write_people(write, users, drops, stamps, likes, joined, pub, first, items, 
     return {a: dict(zip(head, r)) for a, r in zip(everyone, rows)}
 
 
-def write_devices(write, pub, first, twice, logged_in, visitor, spot):
+def write_devices(write, pub, pins, first, twice, logged_in, visitor, spot):
     """利用者（端末）の明細を書く。行を絞り込んで数えると画面の人数に、閲覧数を合計すると画面の閲覧数になる。
 
-    devices：1行＝1端末。views：1行＝1端末の1項目（サイト、機能、端末の種類、スポット、移動）。どちらも画面では読まない（GAS は dash_ で始まる表だけを返す）。
+    devices：1行＝1端末。views：1行＝1端末の1項目（サイト、機能、端末の種類、スポット、移動、ピン）。どちらも画面では読まない（GAS は dash_ で始まる表だけを返す）。
     """
     before, after = [d for d in DAYS if d < min(MAIN_DAYS)], [d for d in DAYS if d > max(MAIN_DAYS)]
     spans = [DAYS, before, sorted(MAIN_DAYS), after, *([d] for d in DAYS)]
@@ -619,7 +631,14 @@ def write_devices(write, pub, first, twice, logged_in, visitor, spot):
             item_pv[(d, *key)][day] += 1
             if d in twice and (site == MAP or key[0] == "端末"):
                 not_counted.add((d, *key))   # 重複の端末は、みんまちDROPの人数だけに入れる
-    everyone = sorted({*all_pv, *first}, key=lambda d: (min(all_pv[d], default="9") if d in all_pv else "9", d))
+    for r in pins:
+        d = r["user_pseudo_id"]
+        kinds[d].add(DEVICE.get(r["category"], "その他"))
+        for key in (("ピンを押した", "すべて"), ("ピンを押した（地図の開き方）", r["func"]), ("ピンを押したスポット", r["spot"]), (f"ピンを押したスポット（{r['func']}）", r["spot"])):
+            item_pv[(d, *key)][r["event_date_jp"]] += 1
+            if d in twice:
+                not_counted.add((d, *key))
+    everyone = sorted({*all_pv, *first, *(r["user_pseudo_id"] for r in pins)}, key=lambda d: (min(all_pv[d], default="9") if d in all_pv else "9", d))
     no = {d: i for i, d in enumerate(everyone, 1)}
     who = lambda d: (no[d], "重複" if d in twice else "", "・".join(sorted(kinds[d])), "あり" if d in logged_in else "なし")
     yes = lambda v: "はい" if v else ""
@@ -716,13 +735,13 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="元データのフォルダー")
     parser.add_argument("target", type=Path, help="出力フォルダー")
     for option, needed, text in (("ga", False, "mart_ga の CSV"), ("survey", False, "アンケート分析用の Excel"), ("users", False, "mart_user の CSV"), ("moved", False, "アカウントの対応表"),
-                                 ("clicks", True, "read_more_click の CSV"), ("past-ga", True, "昨年の建物ホストの投稿の、昨年の閲覧の CSV"), ("past-marts", True, "昨年の投稿も入った mart_drop と mart_inspiration のフォルダー")):
+                                 ("clicks", True, "read_more_click の CSV"), ("pins", True, "pin_click の CSV"), ("past-ga", True, "昨年の建物ホストの投稿の、昨年の閲覧の CSV"), ("past-marts", True, "昨年の投稿も入った mart_drop と mart_inspiration のフォルダー")):
         parser.add_argument("--" + option, type=Path, required=needed, help=text)
     a = parser.parse_args()
     survey = a.survey or next(a.source.glob("*アンケート分析用*.xlsx"), None)
     if not survey:
         raise SystemExit("アンケート分析用の Excel が見つかりません。--survey で指定してください")
     a.target.mkdir(parents=True, exist_ok=True)
-    tables, checks, totals = build(a.source, a.target, a.ga or a.source / "mart_ga.csv", survey, a.users or a.source / "mart_user.csv", a.moved, a.clicks, a.past_ga, a.past_marts)
+    tables, checks, totals = build(a.source, a.target, a.ga or a.source / "mart_ga.csv", survey, a.users or a.source / "mart_user.csv", a.moved, a.clicks, a.pins, a.past_ga, a.past_marts)
     print("## 出力（行数）", *(f"{k}.csv\t{v}" for k, v in tables.items()), sep="\n")
     print("## 検算用", *(f"{k}\t{v}" for k, v in {**checks, **totals}.items()), sep="\n")

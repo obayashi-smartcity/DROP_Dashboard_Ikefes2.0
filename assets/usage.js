@@ -11,25 +11,22 @@
     const search = document.getElementById("spot-search");
     let period = null;
 
-    const SORTS = D.SITES.map((s) => s.key);   // 並べ替え（はじめは、みんまちDROPで見た人の多い順）
-    let sort = SORTS[0];
+    // スポット別ランキングの項目。[dash_users.csv・dash_pv.csv の dim, 並べ替えの名前, 人数の見出し, 回数の見出し]。はじめは、みんまちDROPで見た人の多い順
+    const SPOTS = [["spot_page", "みんまちDROP", "みんまちDROPで見た人", "みんまちDROPでの閲覧"], ["spot_map", "埋め込みMAP（リンク）", "埋め込みMAPで開いた人", "埋め込みMAPで開いた回数"],
+      ["pin_spot", "埋め込みMAP（ピン）", "埋め込みMAPでピンを押した人", "ピンを押した回数"]];
+    let sort = 0;
 
     function renderSpots() {
-      put("spot-sorts", SORTS.map((k) => h("button", { type: "button", class: "btn", "aria-pressed": String(k === sort), onclick: () => { sort = k; renderSpots(); } }, k + "の多い順")));
-      const word = search.value.trim().toLowerCase(), by = sort === D.MAP ? ["map", "site"] : ["site", "map"];
-      const ranked = [...new Set([...users.keys("spot_page"), ...users.keys("spot_map")])].map((name) => ({
-        name, site: users.count("spot_page", name, period), map: users.count("spot_map", name, period),
-        siteViews: pv("spot_page", name, period), mapViews: pv("spot_map", name, period),
-      })).filter((s) => s.site || s.map).sort((a, b) => b[by[0]] - a[by[0]] || b[by[0] + "Views"] - a[by[0] + "Views"] || b[by[1]] - a[by[1]]);
+      put("spot-sorts", SPOTS.map(([, label], i) => h("button", { type: "button", class: "btn", "aria-pressed": String(i === sort), onclick: () => { sort = i; renderSpots(); } }, label + "の多い順")));
+      const word = search.value.trim().toLowerCase();
+      const ranked = [...new Set(SPOTS.flatMap(([dim]) => users.keys(dim)))].map((name) => ({ name, n: SPOTS.map(([dim]) => users.count(dim, name, period)), views: SPOTS.map(([dim]) => pv(dim, name, period)) }))
+        .filter((s) => s.n.some(Boolean)).sort((a, b) => b.n[sort] - a.n[sort] || b.views[sort] - a.views[sort] || D.sum(b.n, Number) - D.sum(a.n, Number));
       ranked.forEach((s, i) => { s.rank = i + 1; });
       put("spot-total", num(ranked.length) + "か所");
       put("spots", D.table([
         { label: "スポット", cell: (s) => [h("span", { class: "rank" }, s.rank), s.name] },
-        { label: "みんまちDROPで見た人", cell: (s) => h("strong", {}, num(s.site)) },
-        { label: "みんまちDROPでの閲覧", cell: (s) => num(s.siteViews) },
-        { label: "埋め込みMAPで開いた人", cell: (s) => h("strong", {}, num(s.map)) },
-        { label: "埋め込みMAPで開いた回数", cell: (s) => num(s.mapViews) },
-      ], ranked.filter((s) => s.name.toLowerCase().includes(word)), word ? 0 : 20, (s) => X.spot(s.name, period, sort)));
+        ...SPOTS.flatMap(([, , people, times], i) => [{ label: people, cell: (s) => h("strong", {}, num(s.n[i])) }, { label: times, cell: (s) => num(s.views[i]) }]),
+      ], ranked.filter((s) => s.name.toLowerCase().includes(word)), word ? 0 : 20, (s) => X.spot(s.name, period, SPOTS[sort][0])));
     }
 
     function render(p) {

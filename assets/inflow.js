@@ -27,8 +27,8 @@
     put("soon", D.metric({ label: SOON + "への移動", value: soon.clicks, unit: "回", sub: num(soon.users) + "人", pick: () => X.clicks(SOON) }));
     put("soon-days", D.md(soonDays[0]) + "〜" + D.md(soonDays[soonDays.length - 1]) + " 11:13");
 
-    // スポット別の流入。[見出し, dash_users.csv・dash_pv.csv の dim, 合計の dim と key, 色, 押したときに開くサイト]
-    const FLOWS = [["イケフェス公式 → 埋め込みMAP", "spot_map", ["func", D.MAP_FUNCS[0]], "c-map", D.MAP], ["埋め込みMAP → みんまちDROP", "moved_spot", ["moved", "all"], "c-site", D.DROP]];
+    // スポット別の流入。[見出し, dash_users.csv・dash_pv.csv の dim, 合計の dim と key, 色]
+    const FLOWS = [["イケフェス公式 → 埋め込みMAP", "spot_map", ["func", D.MAP_FUNCS[0]], "c-map"], ["埋め込みMAP → みんまちDROP", "moved_spot", ["moved", "all"], "c-site"]];
     const search = document.getElementById("flow-search");
     let flow = 0, wide = false;   // wide：全スポットを表示しているか
 
@@ -43,7 +43,7 @@
       put("flow-sum", FLOWS.map(([label, , , color], i) => h("p", {}, h("i", { class: "mark " + color }), label, "　合計（重複なし） ", h("strong", {}, num(all.n[i])), "人　", num(all.views[i]) + "回")));
       const found = spots.filter((s) => s.name.toLowerCase().includes(word)), shown = word || wide ? found : found.slice(0, 20);
       put("flow", shown.length ? D.pairs(shown.map((s) => ({ label: s.rank + ". " + s.name,
-        parts: FLOWS.map(([key, , , color, site], i) => ({ key, color, value: s.n[i], text: num(s.views[i]) + "回", pick: () => X.spot(s.name, period, site, site === D.DROP) })) })), "人") : D.bars([]));
+        parts: FLOWS.map(([key, dim, , color], i) => ({ key, color, value: s.n[i], text: num(s.views[i]) + "回", pick: () => X.spot(s.name, period, dim) })) })), "人") : D.bars([]));
       put("flow-more", shown.length < found.length ? [h("button", { type: "button", class: "btn btn-more", onclick: () => { wide = true; renderFlow(); } }, "すべて表示（" + num(found.length) + "件）")] : []);
       put("flow-csv", X.csvButton("スポット別の流入_" + period.from + "_" + period.to, [["スポット", (s) => s.name], ...FLOWS.flatMap(([label], i) => [[label + "（人）", (s) => s.n[i]], [label + "（回）", (s) => s.views[i]]])], [all, ...spots]));
     }

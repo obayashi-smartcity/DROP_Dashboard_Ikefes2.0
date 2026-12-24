@@ -12,7 +12,7 @@
 Python 3.12 で、このリポジトリのフォルダーから実行します。追加のインストールは不要で、数秒で終わります。
 
 ```sh
-py -3.12 tools/build_data.py "<元データのフォルダー>" ".memo/03_表示用データ" --ga "<mart_ga の CSV>" --survey "<アンケート分析用の Excel>" --users "<mart_user の CSV>" --moved "<アカウントの対応表>" --clicks "<read_more_click の CSV>" --past-ga "<昨年の閲覧の CSV>" --past-marts "<昨年の投稿も入った mart のフォルダー>"
+py -3.12 tools/build_data.py "<元データのフォルダー>" ".memo/03_表示用データ" --ga "<mart_ga の CSV>" --survey "<アンケート分析用の Excel>" --users "<mart_user の CSV>" --moved "<アカウントの対応表>" --pins "<pin_click の CSV>" --clicks "<read_more_click の CSV>" --past-ga "<昨年の閲覧の CSV>" --past-marts "<昨年の投稿も入った mart のフォルダー>"
 ```
 
 | 指定 | 内容 | 省いたとき |
@@ -22,6 +22,7 @@ py -3.12 tools/build_data.py "<元データのフォルダー>" ".memo/03_表示
 | `--users` | mart_user の CSV | 元データのフォルダーの `mart_user.csv` |
 | `--moved` | アカウントの移行先と元のアカウントの対応表（`new_account_id`、`old_account_id` の2列） | 使わない。期間のあとに登録したアカウントの記録があり、対応表にないときは、エラーで止まる |
 | `--clicks` | 埋め込みMAPの `read_more_click` の CSV。期間の前の分も入れる | 省けない |
+| `--pins` | 埋め込みMAPの `pin_click`（ピンを押した記録）の CSV | 省けない |
 | `--past-ga` | 昨年の建物ホストの投稿（tenant が `ikefes_host`）の、昨年の閲覧の CSV | 省けない |
 | `--past-marts` | 昨年の投稿も入った `mart_drop.csv` と `mart_inspiration.csv` のフォルダー | 省けない |
 
