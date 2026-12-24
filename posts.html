@@ -43,16 +43,27 @@
       </div>
     </section>
     <section class="section">
-      <div class="section-heading"><h2>建物ホストの投稿との比較 <small id="past-count"></small></h2></div>
+      <div class="section-heading"><h2>建物ホストの投稿との比較 <small id="host-span"></small></h2></div>
       <div class="section-body">
-        <p class="note">昨年の建物ホストの投稿が、昨年と今年の期間中に、どのくらい見られたかを比べています。</p>
+        <p class="note">昨年の建物ホストの投稿と、今年の建物ホストの投稿が、今年の期間中にどのくらい見られたかを比べています。</p>
+        <div id="host-total"></div>
+        <p class="note" id="host-note"></p>
+        <div class="minis" id="host-days"></div>
+      </div>
+      <div class="section-heading is-sub"><div class="seg seg-sub" id="host-posts" role="group" aria-label="表示する投稿"></div><div class="seg seg-sub" id="host-sorts" role="group" aria-label="建物ホストの投稿の並べ替え"></div></div>
+      <div class="section-body">
+        <div class="posts" id="host-list"></div>
+        <div id="host-more"></div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>昨年の建物ホストの投稿：昨年と今年の比較 <small id="past-count"></small></h2></div>
+      <div class="section-body">
+        <p class="note">昨年の建物ホストの投稿が、昨年の期間中と今年の期間中に、それぞれどのくらい見られたかを比べています。</p>
         <div id="past-total"></div>
         <p class="note" id="past-note"></p>
         <div class="minis" id="past-days"></div>
-        <h3 class="versus-title">今年、昨年の投稿を開く前に見ていたページ</h3>
-        <div id="past-from"></div>
-        <p class="note">今年の期間中の閲覧を、その1つ前に開いていたページで分けたものです。どこから昨年の投稿にたどり着いたかが分かります。「DROPS一覧」は投稿の一覧、「DROPS詳細」は別の投稿、「記録なし」は前のページの記録がないものです。</p>
-        <p class="note">昨年の投稿なので、上の投稿数・地図・一覧には入っていません。昨年の期間中に投稿されたものは、投稿日より前の閲覧がありません。</p>
+        <p class="note">昨年の投稿なので、上の投稿数・地図・投稿一覧には入っていません。昨年の期間中に投稿されたものは、投稿日より前の閲覧がありません。</p>
       </div>
       <div class="section-heading is-sub"><h3>一覧</h3><div class="seg seg-sub" id="past-sorts" role="group" aria-label="昨年の建物ホストの投稿の並べ替え"></div></div>
       <div class="section-body">

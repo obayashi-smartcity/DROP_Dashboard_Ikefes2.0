@@ -77,6 +77,8 @@
 
   const MAP = "埋め込みMAP", DROP = "みんまちDROP";
   const SITES = [{ key: DROP, color: "c-site" }, { key: MAP, color: "c-map" }];
+  /** 埋め込みMAPの開き方（dash_users.csv の func）。これ以外の機能は、みんまちDROPのもの */
+  const MAP_FUNCS = ["マップ内スポット情報", "埋め込みMAPそのもの"];
   /** 期間内に両方を使った人。合計＝みんまちDROP＋埋め込みMAP−両方 */
   const bothOf = (users, period) => sum(SITES, (s) => users.count("site", s.key, period)) - users.count("all", "all", period);
   const legend = (items = SITES) => h("ul", { class: "legend" }, items.map((s) => h("li", { class: s.color }, s.label || s.key)));
@@ -195,5 +197,5 @@
   const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes.flat());
   const mainDaysOf = (meta) => String(meta.event_days).split("|");
 
-  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, pairs, legend, bars, MAP, DROP, SITES, bothOf, donut, shares, table, put, mainDaysOf });
+  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, pairs, legend, bars, MAP, DROP, SITES, MAP_FUNCS, bothOf, donut, shares, table, put, mainDaysOf });
 })();

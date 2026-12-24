@@ -309,7 +309,10 @@ a:focus-visible, .btn:focus-visible, .input:focus-visible { outline: 2px solid v
 #past-days { margin-top: 20px; }
 #flow-search { max-width: 260px; }
 #flow-csv { margin-top: 12px; }
-.data-table .total-row th, .data-table .total-row td { border-top: 0; border-bottom: 0; background: var(--paper); font-size: 12px; }
+.flow-sum { margin-bottom: 14px; padding: 10px 14px; background: var(--paper); font-size: 12px; }
+.flow-sum p { margin: 3px 0; }
+.flow-sum strong { font-size: 15px; }
+#host-days { margin-top: 20px; }
 .is-small .column-plot { height: 84px; padding-top: 14px; }
 .is-small .column-value { font-size: 10px; }
 .is-small .column-label { font-size: 9px; }

@@ -40,9 +40,9 @@
         D.SITES.map((s) => D.metric({ label: s.key, value: users.count("site", s.key, p), unit: "人", sub: views("site", s.key), mark: s.color, pick: () => X.site(s.key, p) })),
         D.metric({ label: "両方を利用", value: D.bothOf(users, p), unit: "人", pick: () => X.both(p) }));
       put("funcs", D.SITES.map((s) => h("div", { class: "func-group" }, h("h3", {}, h("i", { class: "mark " + s.color }), s.key),
-        D.bars(users.keys("func").filter((k) => (k === "埋め込みMAP利用") === (s.key === D.MAP)).map((key) => ({ label: key === "埋め込みMAP利用" ? "地図の表示" : key, key, value: users.count("func", key, p) }))
+        D.bars(users.keys("func").filter((k) => D.MAP_FUNCS.includes(k) === (s.key === D.MAP)).map((key) => ({ label: key, value: users.count("func", key, p) }))
           .filter((x) => x.value).sort((a, b) => b.value - a.value)
-          .map((x) => ({ ...x, text: D.pct(x.value, users.count("site", s.key, p)) + "、" + views("func", x.key), pick: () => X.func(x.key, p) })), s.color, "人"))));
+          .map((x) => ({ ...x, text: D.pct(x.value, users.count("site", s.key, p)) + "、" + views("func", x.label), pick: () => X.func(x.label, p) })), s.color, "人"))));
       put("devices", X.devicePairs(p));
       renderSpots();
     }

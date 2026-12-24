@@ -42,7 +42,9 @@ QR_ID = "ikefes_y26c13s22"                  # 現地案内用QRの utm_id
 QR_TEST_DAY = "2026-10-21"                  # 開催前にQRのURLが開かれた日
 DAYS = [(START + timedelta(n)).isoformat() for n in range((END - START).days + 1)]
 BIT = {d: 1 << i for i, d in enumerate(DAYS)}
-FUNCS = ["スポット閲覧", "埋め込みMAP利用", "MAP利用", "DROPS閲覧", "TOP", "遊び方", "投稿画面",
+MAP_SPOT, MAP_TOP = "マップ内スポット情報", "埋め込みMAPそのもの"   # 埋め込みMAPの開き方。URL に event_id があるかで分ける
+MAP_FUNCS = (MAP_SPOT, MAP_TOP)
+FUNCS = ["スポット閲覧", *MAP_FUNCS, "MAP画面", "DROPS閲覧", "TOP", "遊び方", "投稿画面",
          "ログイン・会員登録", "マイページ", "ドロップレンズ", "特典応募の案内", "イケフェスのその他案内", "その他"]
 DEVICE = {"mobile": "スマホ", "desktop": "PC", "tablet": "タブレット"}
 MAP, DROP = "埋め込みMAP", "みんまちDROP"    # 同じドメインだが、別々のサイトとして数える。みんまちDROPは、埋め込みMAP以外のすべてのページ
@@ -116,9 +118,9 @@ def func_of(path, query):
     if path.startswith("/collab/event/"):
         return "スポット閲覧"
     if path.startswith("/collab/map/"):
-        return "MAP利用"
+        return "MAP画面"
     if path.startswith(MAP_URL):
-        return "埋め込みMAP利用"
+        return MAP_SPOT if "event_id=" in query else MAP_TOP
     if path.startswith("/collab/drops/"):
         return "DROPS閲覧"
     if path.startswith("/collab/story/detail/") and "mood=ikefes-2026" in query:
@@ -148,8 +150,8 @@ def landing_of(r, spot):
     query = u.query.replace("&amp;", "&")
     func = func_of(u.path, query)
     eid = r["event_id_extracted_from_page_location"] or (parse_qs(query).get("event_id") or [""])[0].upper()   # URL に小文字で書かれた event_id は、元の列では空になっている
-    if func == "埋め込みMAP利用":
-        return ("マップ内スポット情報へのリンク", f"埋め込みMAP：{spot(eid)}") if eid else ("埋め込みMAPそのもの", "埋め込みMAPそのもの")
+    if func in MAP_FUNCS:
+        return (MAP_SPOT, f"埋め込みMAP：{spot(eid)}") if eid else (MAP_TOP, MAP_TOP)
     if func == "スポット閲覧" and eid:
         return NOT_MAP, f"スポット詳細：{spot(eid)}"
     kind = r["page_location_display_page_name_grop"]
@@ -274,7 +276,9 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
         r["func"] = func_of(r["path"], r["query"])
         eid = r["event_id_extracted_from_page_location"]
         r["eid"] = eid if eid.startswith(SPOT_PREFIX) else ""
-        r["any_spot"] = eid if r["func"] in ("スポット閲覧", "埋め込みMAP利用") else ""
+        r["any_spot"] = eid if r["func"] in ("スポット閲覧", *MAP_FUNCS) else ""
+        # スポット別に数えるときのID。埋め込みMAPの URL に小文字で書かれた event_id は、元の列では空になっているので補う
+        r["spot_id"] = r["eid"] or (parse_qs(r["query"])["event_id"][0].upper() if r["func"] == MAP_SPOT and not eid else "")
     pub = [r for r in ga if not r["op"]]   # 運営を除いた閲覧。利用者数は端末（user_pseudo_id）で数える
 
     # --- 期間で絞り込める利用者数：「どの日に来たか」の組み合わせごとの端末数 ---
@@ -310,10 +314,10 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
         first_touch[r["user_pseudo_id"]] = first_touch.get(r["user_pseudo_id"]) or r["user_first_touch_timestamp"]
     logged_in = {r["user_pseudo_id"] for r in pub if r["account_id"]}
     for r in pub:
-        day, device, on_map = r["event_date_jp"], DEVICE.get(r["category"], "その他"), r["func"] == "埋め込みMAP利用"
+        day, device, on_map = r["event_date_jp"], DEVICE.get(r["category"], "その他"), r["func"] in MAP_FUNCS
         site = MAP if on_map else DROP
         r["from_map"] = not on_map and MAP_URL in r["page_referrer"]   # 埋め込みMAPのリンクから、みんまちDROPに移った閲覧
-        spot = spot_name(names, fallback, r["eid"]) if r["eid"] else ""
+        spot = spot_name(names, fallback, r["spot_id"]) if r["spot_id"] else ""
         kind = visitor(r["user_pseudo_id"])
         for dim, key, with_twice in (("all", "all", False), ("device", device, False), ("visitor", kind, False),
                                      ("login", "ログインあり" if r["user_pseudo_id"] in logged_in else "ログインなし", False),
@@ -321,7 +325,6 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
                                      ("func", r["func"], not on_map), ("func_device", r["func"] + "|" + device, not on_map),
                                      *([("spot_map" if on_map else "spot_page", spot, not on_map)] if spot else []),
                                      # 埋め込みMAPは、ピンを押しても URL が変わらない。スポット付きの URL は、公式ページの各スポットへのリンクから開いたもの
-                                     *([("linked", "all", False)] if on_map and spot else []),
                                      *([("moved", "all", True)] if r["from_map"] else []), *([("moved_spot", spot, True)] if r["from_map"] and spot else [])):
             seen(dim, key, r, with_twice)
             pv[(dim, key, day)] += 1
@@ -338,7 +341,7 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
     write("inflow", ["date", "category", "source", "entry", "landing", "referrer", "users"],
           [(*k, n) for k, n in sorted(Counter(tuple(r[c] for c in ("event_date_jp", "inflow_category", "source_description", "entry", "landing", "referrer")) for r in first.values()).items())])
     write_devices(lambda name, *rest: write(name, *rest, prefix="list_"), pub, first, twice, logged_in, visitor,
-                  lambda r: spot_name(names, fallback, r["eid"]) if r["eid"] else "")
+                  lambda r: spot_name(names, fallback, r["spot_id"]) if r["spot_id"] else "")
 
     # --- 埋め込みMAPの「Read more」のクリック（リンク先ごと。期間の前の分もある） ---
     clicks = [r for r in read_csv(clicks_file) if not is_true(r["is_operation_member"])]
@@ -403,7 +406,7 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
             like_by[d["artwork_id"]], post_pv[d["artwork_id"]]) for i, d in enumerate(visible, 1)])
 
     write_past_posts(write, past_marts, past_ga_file, [r for r in ga_all if not r["op"] and r["event_date_jp"] in BIT], op_acc, phrases,
-                     lambda eid: spot_name(names, fallback, eid) if eid else "")
+                     {d["artwork_id"] for d in visible if kind_acc(d["account_id"]) == "建物ホスト"}, likes_now, lambda eid: spot_name(names, fallback, eid) if eid else "")
 
     # --- スタンプ（スポット別） ---
     st_n, st_w = Counter(), defaultdict(set)
@@ -463,9 +466,9 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
                ("使い方", "2日以上利用した", "share", count(lambda p: p["days"] >= 2)),
                ("使い方", "1ページだけで終わった", "share", count(lambda p: p["pv"] == 1)),
                ("使い方", "ログインした", "share", count(lambda p: bool(p["acc"])))]
-    metrics += [("使った機能", label, "share", count(lambda p, f=f: p["func"][f] > 0))
-                for f, label in (("スポット閲覧", "スポット閲覧"), ("埋め込みMAP利用", "埋め込みMAP"), ("MAP利用", "MAP"),
-                                 ("DROPS閲覧", "DROPS閲覧"), ("TOP", "TOP"), ("遊び方", "遊び方"))]
+    metrics += [("使った機能", label, "share", count(lambda p, fs=fs: any(p["func"][f] for f in fs)))
+                for fs, label in ((("スポット閲覧",), "スポット閲覧"), (MAP_FUNCS, "埋め込みMAP"), (("MAP画面",), "MAP画面"),
+                                  (("DROPS閲覧",), "DROPS閲覧"), (("TOP",), "TOP"), (("遊び方",), "遊び方"))]
     write("compare", ["group", "label", "format", "phone", "others"],
           [(group, label, fmt, *(round(f(g), 4) for g in groups)) for group, label, fmt, f in metrics])
     write("listed", ["label", "count"], [("スマホで閲覧", len(phone)), ("10/21にアクセス", len((listed & test_qr) - pc_only)), ("PCだけで1ページ閲覧", len(pc_only))])
@@ -499,6 +502,7 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
     write("meta", ["key", "value"], total.items())
 
     # --- 検算用（画面には出さない） ---
+    on_map = lambda p: sum(p["func"][f] for f in MAP_FUNCS)
     check = {"使った mart_ga": ga_file.name, "使った mart_user": user_file.name, "昨年の投稿へのいいね！": len(likes_pub) - len(likes_now),
              "新規（重複を除く）": sum(r["inflow_category"] != DUPLICATE for r in first.values()),
              "新規（重複）": sum(r["inflow_category"] == DUPLICATE for r in first.values()),
@@ -510,9 +514,9 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
              "対面参加者以外の一般（user_id）": len(known - listed), "対面参加者リスト": len(listed & set(people)),
              "スポットPV（運営を除く）": sum(1 for r in pub if r["eid"]),
              "投稿の閲覧PV（運営を除く）": sum(1 for r in ga_all if not r["op"] and r["artwork_id_extracted_from_page_location"] in this_year),
-             "埋め込みMAPを使った一般": sum(1 for u in general if people[u]["func"]["埋め込みMAP利用"]),
-             "　うち埋め込みMAPだけ": sum(1 for u in general if people[u]["func"]["埋め込みMAP利用"] == people[u]["pv"]),
-             "　うちMAPも使った人": sum(1 for u in general if people[u]["func"]["埋め込みMAP利用"] and people[u]["func"]["MAP利用"]),
+             "埋め込みMAPを使った一般": sum(1 for u in general if on_map(people[u])),
+             "　うち埋め込みMAPだけ": sum(1 for u in general if on_map(people[u]) == people[u]["pv"]),
+             "　うちMAP画面も使った人": sum(1 for u in general if on_map(people[u]) and people[u]["func"]["MAP画面"]),
              "埋め込みMAPだけの一般（端末）": len(general - known), "投稿の閲覧PV（運営を含む）":
              sum(1 for r in ga_all if r["artwork_id_extracted_from_page_location"] in this_year),
              **{f: n for f, n in Counter(r["func"] for r in ga).items()}}
@@ -606,12 +610,11 @@ def write_devices(write, pub, first, twice, logged_in, visitor, spot):
     all_pv, item_pv, kinds, sites, not_counted = defaultdict(Counter), defaultdict(Counter), defaultdict(set), defaultdict(set), set()
     for r in pub:
         d, day, name, device = r["user_pseudo_id"], r["event_date_jp"], spot(r), DEVICE.get(r["category"], "その他")
-        site = MAP if r["func"] == "埋め込みMAP利用" else DROP
+        site = MAP if r["func"] in MAP_FUNCS else DROP
         kinds[d].add(device)
         sites[d].add(site)
         all_pv[d][day] += 1
         for key in (("端末", device), ("サイト", site), ("機能", r["func"]), (f"端末（{site}）", device), *([(f"スポット（{site}）", name)] if name else []),
-                    *([("スポット指定のリンクで開いた埋め込みMAP", "すべて")] if site == MAP and name else []),
                     *([("埋め込みMAPからの移動", "すべて")] if r["from_map"] else []), *([("埋め込みMAPからの移動先", name)] if r["from_map"] and name else [])):
             item_pv[(d, *key)][day] += 1
             if d in twice and (site == MAP or key[0] == "端末"):
@@ -635,22 +638,23 @@ def write_devices(write, pub, first, twice, logged_in, visitor, spot):
           [(*who(d), kind, item, yes((d, kind, item) not in not_counted), *total(c)) for (d, kind, item), c in sorted(item_pv.items(), key=lambda x: (x[0][1], x[0][2], no[x[0][0]]))])
 
 
-def write_past_posts(write, marts, past_ga_file, ga, op_acc, phrases, spot):
-    """昨年の建物ホストの投稿の、昨年と今年の閲覧といいね！を書く。運営は除く。
+def write_past_posts(write, marts, past_ga_file, ga, op_acc, phrases, new_ids, new_likes, spot):
+    """昨年の建物ホストの投稿の、昨年と今年の閲覧といいね！と、今年の建物ホストの投稿（new_ids）の今年の分を書く。運営は除く。
 
-    past_hosts：1行＝1投稿。past_hosts_total：全体の件数と人数。past_hosts_views：日ごとの閲覧。今年の投稿（posts）とは分けて数える。
+    past_hosts：1行＝昨年の1投稿。past_hosts_total：全体の件数と人数（y2025＝昨年の投稿の昨年分、y2026＝昨年の投稿の今年分、new2026＝今年の投稿の今年分）。
+    past_hosts_views：日ごとの閲覧。
     """
     posts = sorted((d for d in read_csv(marts / "mart_drop.csv") if d["tenant"] == PAST_TENANT and d["open_range"] == "1" and not is_true(d["artwork_is_deleted"])),
                    key=lambda d: (d["post_dated_at"], d["artwork_id"]))
     ids = {d["artwork_id"] for d in posts}
     if not ids:
         raise SystemExit(f"{marts} の mart_drop.csv に、昨年の建物ホストの投稿（tenant が {PAST_TENANT}）がありません")
-    # それぞれ（投稿, 人, 日, 直前のページ）の並びにそろえる
-    past_ga = [(r["artwork_id"], r["user_pseudo_id"], r["event_date_jp"], "") for r in read_csv(past_ga_file)
+    # それぞれ（投稿, 人, 日）の並びにそろえる
+    past_ga = [(r["artwork_id"], r["user_pseudo_id"], r["event_date_jp"]) for r in read_csv(past_ga_file)
                if r["artwork_id"] in ids and PAST_START <= r["event_date_jp"] <= PAST_END and not is_true(r["is_operation_member"])]
-    now_ga = [(r["artwork_id_extracted_from_page_location"], r["user_pseudo_id"], r["event_date_jp"], r["page_referrer_display_page_name_grop"] or "記録なし")
-              for r in ga if r["artwork_id_extracted_from_page_location"] in ids]
-    likes = [(x["artwork_id"], x["inspiration_account_id"], x["inspiration_occurred_at"][:10], "") for x in read_csv(marts / "mart_inspiration.csv")
+    now_ga, new_ga = ([(r["artwork_id_extracted_from_page_location"], r["user_pseudo_id"], r["event_date_jp"]) for r in ga if r["artwork_id_extracted_from_page_location"] in s] for s in (ids, new_ids))
+    new_liked = [(x["artwork_id"], x["inspiration_account_id"], x["inspiration_occurred_at"][:10]) for x in new_likes if x["artwork_id"] in new_ids]
+    likes = [(x["artwork_id"], x["inspiration_account_id"], x["inspiration_occurred_at"][:10]) for x in read_csv(marts / "mart_inspiration.csv")
              if x["artwork_id"] in ids and not is_true(x["inspiration_account_is_operation_member"]) and x["inspiration_account_id"] not in op_acc]
     past_likes, now_likes = [x for x in likes if PAST_START <= x[2] <= PAST_END], [x for x in likes if DAYS[0] <= x[2] <= DAYS[-1]]
     sets = [past_ga, past_likes, now_ga, now_likes]
@@ -662,14 +666,14 @@ def write_past_posts(write, marts, past_ga_file, ga, op_acc, phrases, spot):
           [(i, d["post_dated_at"][:16].replace("T", " "), d["account_name"].strip(), spot(d["event_id"]), "\t".join(phrases(d)), d["image_file_path"], d["image_file_path_thumbnail"],
             *(f(m[d["artwork_id"]]) for m in by_post for f in (len, lambda v: len(set(v))))) for i, d in enumerate(posts, 1)])
     most = lambda rows: max(Counter(x[1] for x in rows).values(), default=0)
-    lines = [(label, unit, f(a), f(b)) for (a, b), items in (((past_ga, now_ga), (("閲覧", "回", len), ("見た人", "人", lambda v: len({x[1] for x in v})), ("見られた投稿", "件", lambda v: len({x[0] for x in v})))),
-                                                             ((past_likes, now_likes), (("いいね！", "件", len), ("いいね！した人", "人", lambda v: len({x[1] for x in v})),
+    lines = [(label, unit, *map(f, rows)) for rows, items in (((past_ga, now_ga, new_ga), (("閲覧", "回", len), ("見た人", "人", lambda v: len({x[1] for x in v})), ("見られた投稿", "件", lambda v: len({x[0] for x in v})))),
+                                                             ((past_likes, now_likes, new_liked), (("いいね！", "件", len), ("いいね！した人", "人", lambda v: len({x[1] for x in v})),
                                                                                         ("いいね！された投稿", "件", lambda v: len({x[0] for x in v})), ("1人が付けた最多のいいね！", "件", most))))
              for label, unit, f in items]
     days = lambda a, b: (date.fromisoformat(b) - date.fromisoformat(a)).days + 1
-    write("past_hosts_total", ["label", "unit", "y2025", "y2026"], [("投稿", "件", len(posts), len(posts)), ("開始日", "", PAST_START, DAYS[0]), ("終了日", "", PAST_END, DAYS[-1]),
-                                                                     ("日数", "日", days(PAST_START, PAST_END), len(DAYS)), *lines])
-    write("past_hosts_views", ["date", "from", "views"], [(*k, n) for k, n in sorted(Counter((x[2], x[3]) for x in [*past_ga, *now_ga]).items())])
+    write("past_hosts_total", ["label", "unit", "y2025", "y2026", "new2026"], [("投稿", "件", len(posts), len(posts), len(new_ids)), ("開始日", "", PAST_START, DAYS[0], DAYS[0]), ("終了日", "", PAST_END, DAYS[-1], DAYS[-1]),
+                                                                     ("日数", "日", days(PAST_START, PAST_END), len(DAYS), len(DAYS)), *lines])
+    write("past_hosts_views", ["posts", "date", "views"], [(name, d, n) for name, rows in (("昨年の投稿", [*past_ga, *now_ga]), ("今年の投稿", new_ga)) for d, n in sorted(Counter(x[2] for x in rows).items())])
 
 
 def add_uid(ga, ga_all):
