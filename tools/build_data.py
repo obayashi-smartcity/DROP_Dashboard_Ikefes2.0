@@ -48,6 +48,8 @@ DEVICE = {"mobile": "スマホ", "desktop": "PC", "tablet": "タブレット"}
 MAP, DROP = "埋め込みMAP", "みんまちDROP"    # 同じドメインだが、別々のサイトとして数える。みんまちDROPは、埋め込みMAP以外のすべてのページ
 MAP_URL = "/collab/upload/map/ikefes-2026/"
 LINK_SWITCHED = datetime(2026, 10, 19, 11, 13)   # 埋め込みMAPのリンク先が、ComingSoonページからスポット詳細に変わった時刻
+# 「公式認定ユーザー」に載っていないが、建物ホストとして数えるアカウントのニックネーム（完全一致。依頼による追加）
+EXTRA_HOSTS = ("大建設計大阪ビル", "大阪府立国際会議場", "安井建築設計事務所", "グランドサロン十三")
 PAST_TENANT = "ikefes_host"                  # 昨年の仕込み投稿（昨年の建物ホストの投稿）
 PAST_START, PAST_END = "2025-10-17", "2025-10-31"   # 昨年と比べる期間
 SIGNUP_FROM = {EVENT: "イケフェス", "nakanoshima": "中之島版"}   # 登録したイベント（inflow_event_id）の表示名
@@ -236,6 +238,10 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pa
     listed = set((src / "イベント参加user_id.txt").read_text(encoding="utf-8-sig").split())
     book = read_xlsx(next(src.glob("*データ連携.xlsx")), {"イベント一覧": {"A", "E"}, "公式認定ユーザー": {"A"}})
     official = {r["A"] for n, r in book["公式認定ユーザー"].items() if n >= 6 and r.get("A")}
+    extra = {u["account_id"]: u["account_name"].strip() for u in users if u["account_name"].strip() in EXTRA_HOSTS}
+    if missing := set(EXTRA_HOSTS) - set(extra.values()):
+        raise SystemExit(f"{user_file.name} に、建物ホストに加えるアカウントがありません：{'、'.join(sorted(missing))}")
+    official |= extra.keys()
     names = {r["A"]: re.sub(r"\s+", " ", r["E"]).strip() for n, r in book["イベント一覧"].items()
              if n >= 6 and r.get("A") and r.get("E")}
     op_acc = {u["account_id"] for u in users if is_true(u["is_operation_member"])}
