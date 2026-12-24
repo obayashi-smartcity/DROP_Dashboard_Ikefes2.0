@@ -86,7 +86,7 @@
   const csvButton = (title, cols, rows) => h("button", { type: "button", class: "btn", onclick: () => saveCsv(title, cols, rows) }, "CSVで保存");
   /** 次の一覧へ進むボタンの並び。0件のものは押せない。 */
   const links = (items) => h("div", { class: "drill-links" }, items.map(([label, n, unit, go]) =>
-    h("button", { type: "button", class: "drill-link", disabled: !n, onclick: go }, h("span", {}, label), h("strong", {}, num(n)), unit)));
+    h("button", { type: "button", class: "drill-link", disabled: !n || !go, onclick: go }, h("span", {}, label), h("strong", {}, num(n)), unit)));
 
   /** 切り替えできる内訳。dims = [[見出し, 値を返す関数（配列なら複数）, 並び順]]。棒を押すと、その値の行だけで open を呼ぶ。 */
   function breakdown(rows, dims, color, unit, open) {
@@ -157,14 +157,14 @@
     const FIRST = [[DROP, "初回：みんまちDROP", "c-site"], [MAP, "初回：埋め込みMAP", "c-map"], ["既存ユーザー（期間前から利用）", "既存ユーザー（期間前から利用）", "c-before"], ["ログイン記録なし", "ログイン記録なし", "c-nolog"]];
     const DIMS = [
       ["種類", (p) => p.kind, ["一般", "建物ホスト"]], ["新規・既存", (p) => p.when, WHEN], ["登録元", (p) => p.signup_from || "期間中の登録ではない"],
-      ["初回の着地先", (p) => p.first_site, FIRST.map(([k]) => k)],
+      ["初回の着地先", (p) => p.first_site, FIRST.map(([k]) => k)], ["埋め込みMAPから移動", (p) => p.moved, ["あり", "なし", "記録なし"]],
       ["したこと", did, ["投稿した", "スタンプを押した", "いいね！した", "特典に応募した", "どれもしていない"]],
       ["性別", (p) => p.gender], ["年代", (p) => p.age, ["10代", "20代", "30代", "40代", "50代", "60代", "70代", "80代", "90代", "未回答・不明"]],
       ["お住まい", answer(AREA), AREA && [...AREA.options, "回答なし"]], ["イケフェスの参加回数", answer(TIMES), TIMES && [...TIMES.options, "回答なし"]],
       ["最初の流入", (p) => p.inflow || "記録なし"],
     ];
     const PEOPLE_CSV = [
-      ["ニックネーム", (p) => p.name], ["同名の番号", (p) => p.dup], ["種類", (p) => p.kind], ["新規・既存", (p) => p.when], ["登録日", (p) => p.joined], ["登録元", (p) => p.signup_from], ["初回の着地先", (p) => p.first_site], ["性別", (p) => p.gender], ["年代", (p) => p.age],
+      ["ニックネーム", (p) => p.name], ["同名の番号", (p) => p.dup], ["種類", (p) => p.kind], ["新規・既存", (p) => p.when], ["登録日", (p) => p.joined], ["登録元", (p) => p.signup_from], ["初回の着地先", (p) => p.first_site], ["埋め込みMAPから移動", (p) => p.moved], ["性別", (p) => p.gender], ["年代", (p) => p.age],
       ["お住まい", answer(AREA)], ["イケフェスの参加回数", answer(TIMES)], ["最初の流入", (p) => p.inflow], ["流入元", (p) => p.source], ["着地先", (p) => p.landing], ["閲覧した日数", (p) => p.visits.length], ["閲覧数", (p) => sum(p.visits, (v) => v.pv)],
       ["投稿", (p) => p.acts["投稿"].length], ["スタンプ", (p) => p.acts["スタンプ"].length], ["いいね！", (p) => p.acts["いいね！"].length], ["特典応募", (p) => (applied(p) ? "あり" : "")],
     ];
@@ -321,6 +321,15 @@
         links([...SITES.map((s) => [s.key, users.count("site", s.key, p), "人", () => openSite(s.key, p)]), ["埋め込みMAPから移動した人", users.count("moved", "all", p), "人", () => openMoved(p)]]),
         p.days.length > 1 ? block("日別（人）", D.columns({ days: p.days, mainDays, unit: "人", color: "c-access", small: true, value: (d) => at(D.oneDay(d)) }), note("日別は、その日のうちに両方を使った人です。")) : null);
     }
+    /** 片方のサイトだけを使った人。全体から、もう片方のサイトの利用者を引いて求める。 */
+    function openOnly(site, p = everyDay) {
+      const other = SITES.map((s) => s.key).find((k) => k !== site), at = (q) => users.count("all", "all", q) - users.count("site", other, q), n = at(p);
+      const rest = (dim, cut) => users.keys(dim).map((k) => ({ label: k, value: users.count(dim, k, p) - users.count(cut, other + "|" + k, p) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value).map((x) => ({ ...x, text: pct(x.value, n) }));
+      push(range(p) + site + "だけを利用した人", total(n, "人"), note("利用者 " + num(users.count("all", "all", p)) + "人 − " + other + " " + num(users.count("site", other, p)) + "人 で求めています。"),
+        links([[site + "の利用者（両方を含む）", users.count("site", site, p), "人", () => openSite(site, p)], ["両方を利用", D.bothOf(users, p), "人", () => openBoth(p)]]),
+        block("新規・既存", D.bars(rest("visitor", "site_visitor"), colorOf(site), "人")), block("端末", D.bars(rest("device", "site_device"), colorOf(site), "人"), note("2種類以上の端末で使った人がいるため、足すと上の人数より少し多くなります。")),
+        p.days.length > 1 ? block("日別（人）", D.columns({ days: p.days, mainDays, unit: "人", color: colorOf(site), small: true, value: (d) => at(D.oneDay(d)) }), note("日別は、その日に" + other + "を使わなかった人です。別の日に使った人も入るため、足しても上の人数にはなりません。")) : null);
+    }
     const VISITOR_NOTE = { "新規": "期間中に、初めて使った人です（GAの初回アクセスの記録で分けています）。", "既存": "期間の前から使っている人です（GAの初回アクセスの記録で分けています）。", "判定できず": "初回アクセスの記録がなく、新規か既存かを分けられない人です。" };
     /** 新規・既存（端末の初回アクセスで分けたもの。会員の新規・既存とは別）。site を渡すと、そのサイトの利用者だけ。 */
     function openVisitor(kind, p = everyDay, site = "") {
@@ -453,7 +462,7 @@
         ], list, 0, openListedPerson)));
     }
 
-    return { items, answersOf, options: optionBars, freeText, VISIT, DIMS, csvButton, all, actions, posts, everyDay, applied, experienced, did, nameOf, dupNote, DUP_NOTE, WHEN, joinedIn, actsIn, members,
-      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, site: openSite, both: openBoth, visitor: openVisitor, moved: openMoved, pages: openPages, clicks: openClicks, dailySites, devicePairs, SITE_NOTE, DIRECT_NOTE, SEEN, FLOWS, FLOW_NOTE, FIRST, inflow: openInflow, isMap, survey: openSurvey, listed: openListed, range };
+    return { push, total, block, note, links, daily, post: openPost, PRIZE, items, answersOf, options: optionBars, freeText, VISIT, DIMS, csvButton, all, actions, posts, everyDay, applied, experienced, did, nameOf, dupNote, DUP_NOTE, WHEN, joinedIn, actsIn, members,
+      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, site: openSite, both: openBoth, only: openOnly, visitor: openVisitor, moved: openMoved, pages: openPages, clicks: openClicks, dailySites, devicePairs, SITE_NOTE, DIRECT_NOTE, SEEN, FLOWS, FLOW_NOTE, FIRST, inflow: openInflow, isMap, survey: openSurvey, listed: openListed, range };
   };
 })();

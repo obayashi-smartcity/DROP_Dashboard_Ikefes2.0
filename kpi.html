@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f2">
+  <meta name="robots" content="noindex, nofollow">
+  <title>KPI | イケフェス大阪2026 ダッシュボード</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23167457%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/dashboard.css">
+  <script src="config.js" defer></script>
+  <script src="assets/api.js" defer></script>
+  <script src="assets/charts.js" defer></script>
+  <script src="assets/drill.js" defer></script>
+  <script src="assets/kpi.js" defer></script>
+</head>
+<body class="is-pending">
+  <main class="page">
+    <nav class="jump" id="jump" aria-label="このページの内容"></nav>
+    <section class="section">
+      <div class="section-heading"><h2>KPIの達成状況</h2><div id="goals-csv"></div></div>
+      <div class="section-body">
+        <div class="goals" id="goals"></div>
+        <p class="note">達成・未達は、施策の対象者の値を目標と比べたものです。「全体」は比較用です。参考値は、データで確かめられない手入力の人数で計算しています。「少人数」は、30人に満たない人数で計算した値で、1人の違いで大きく動きます。<br>指標を押すと、計算のもとになった人数、全体との比較、数え方を変えたときの値が開きます。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>利用者数とファネル</h2></div>
+      <div class="section-body">
+        <div id="overlap"></div>
+        <ol class="steps" id="steps"></ol>
+        <p class="note">利用者は、みんまちDROPと埋め込みMAPの両方を使った人を1人と数えています。利用アカウントとアカウント登録の割合は、みんまちDROPの利用者に対するものです（埋め込みMAPでは登録できないため）。投稿と応募の割合は、利用アカウントに対するものです。<br>新規・既存は、利用者では初めて使った日（GAの記録）、会員では登録日で分けています。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>ページの閲覧</h2></div>
+      <div class="section-body">
+        <div class="split" id="views"></div>
+        <div class="metrics is-inner cols-4 kpi-spots" id="spots"></div>
+        <p class="note">埋め込みMAPのスポットは、スポットを指定したリンクから開いた回数です。地図の中でピンを押した回数は、ページの閲覧に入れず、横に書いています。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>利用アカウントの構成と行動</h2><div class="seg seg-sub" id="member-dims" role="group" aria-label="分け方"></div></div>
+      <div class="section-body">
+        <p class="fact" id="member-fact"></p>
+        <div id="members"></div>
+        <p class="note">割合は、その区分の会員に対するものです。10人に満たない区分は、1人の違いで大きく動くため、色を付けていません。お住まいとイケフェスの参加回数は、期間中に登録した人へのアンケートなので、既存の会員は「回答なし」に入ります。</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>利用した日と時間帯</h2><div class="heat-tools"><div class="seg seg-sub" id="heat-kinds" role="group" aria-label="見るもの"></div><div class="seg seg-sub" id="heat-sites" role="group" aria-label="サイト"></div></div></div>
+      <div class="section-body">
+        <p class="fact" id="heat-fact"></p>
+        <div id="heat"></div>
+        <p class="note" id="heat-note"></p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>流入元ごとの利用と登録</h2></div>
+      <div class="section-body">
+        <div class="media" id="media"></div>
+        <p class="note" id="media-note"></p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><h2>エリア別の閲覧・スタンプ・投稿</h2></div>
+      <div class="section-body">
+        <div id="areas"></div>
+        <p class="note">エリアは、埋め込みMAPの分け方です。閲覧は、みんまちDROPのスポット詳細と、スポットを指定して開いた埋め込みMAPの合計です。投稿は、スポットを指定したものだけです。</p>
+      </div>
+    </section>
+    <div class="split">
+      <section class="section">
+        <div class="section-heading"><h2>スタンプでの回遊</h2></div>
+        <div class="section-body">
+          <div id="tour"></div>
+          <p class="note">スタンプを押した順番をつないだものです。押さずに訪れた場所や、実際に通った道はわかりません。</p>
+        </div>
+      </section>
+      <section class="section">
+        <div class="section-heading"><h2>期間中の再訪</h2></div>
+        <div class="section-body">
+          <div id="again"></div>
+          <p class="note">端末ごとに、使った日の数を数えています。期間が終わったあとの継続利用はわかりません。</p>
+        </div>
+      </section>
+    </div>
+    <section class="section">
+      <div class="section-heading"><h2>体験価値<small id="value-count"></small></h2></div>
+      <div class="section-body">
+        <div class="split" id="value"></div>
+        <p class="note">特典に応募した人だけの回答です。イベントの参加者全体の傾向とはいえません。複数選択のため、合計は人数と一致しません。だれも選んでいない選択肢は省いています。</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
