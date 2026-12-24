@@ -518,6 +518,95 @@ tr.is-pick:hover { background: rgba(22, 116, 87, .06); }
 #split tr.is-lead td { font-weight: 700; }
 #split tr:not(.is-lead) th, #split tr:not(.is-lead) td { border-top: 0; padding-top: 2px; }
 
+/* KPI */
+.jump { display: flex; flex-wrap: wrap; gap: 6px; }
+.is-pending .jump { display: none; }
+.page > .jump + .section { margin-top: 16px; }
+.section { scroll-margin-top: 74px; }
+.c-goal { background: #b9c2bb; }
+.c-both { background: repeating-linear-gradient(135deg, var(--c-site) 0 6px, var(--c-map) 6px 12px); }
+.chip { flex: none; padding: 1px 7px; border: 1px solid var(--line); font-family: var(--font-jp); font-size: 10px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
+.chip.is-ok { border-color: var(--green); background: var(--green-pale); color: #0d5a42; }
+.chip.is-ng { border-color: var(--coral); color: #9a3f2a; }
+.chip.is-ref { border-style: dashed; color: var(--muted); }
+.progress-bar.is-ok { background: var(--green); }
+.progress-bar.is-ng { background: var(--coral); }
+.progress-bar.is-ref { background: #9aa79f; }
+.drill-total .chip { margin-left: 10px; }
+.goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
+.goal-head { padding: 12px 0 10px; border-top: 2px solid var(--ink); }
+.goal-head h3 { margin: 0 0 5px; font-family: var(--font-jp); font-size: 14px; line-height: 1.5; }
+.goal-head h3 small { display: block; color: var(--green); font-size: 11px; }
+.goal-head p { display: flex; justify-content: space-between; margin: 0; color: var(--muted); font-family: var(--font-jp); font-size: 11px; }
+.goal-head strong { color: var(--ink); }
+.goal { padding: 10px 0 9px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.goal .hit { inset: 1px -8px; }
+.goal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-chips { display: flex; align-items: center; gap: 7px; }
+.goal-chips small { color: var(--muted); font-family: var(--font-jp); font-size: 10px; }
+.goal-label { font-family: var(--font-jp); font-size: 12px; font-weight: 700; }
+.goal-label::after { content: "›"; margin-left: 5px; color: var(--green); }
+.goal-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 3px 0 6px; color: var(--muted); font-size: 11px; }
+.goal-main strong { color: var(--ink); font-size: 22px; line-height: 1.2; }
+.goal-formula { margin: 6px 0 0; color: var(--muted); font-family: var(--font-jp); font-size: 10px; line-height: 1.5; }
+.side-title { margin: 0 0 4px; font-family: var(--font-jp); font-size: 13px; line-height: 1.6; }
+.side-title strong { margin: 0 2px 0 12px; font-family: var(--font-body); font-size: 22px; }
+.side-title > small { color: var(--muted); font-weight: 400; }
+.side-title + .note { margin: 0; }
+.fact { margin: 0 0 12px; padding: 9px 14px; background: var(--paper); font-family: var(--font-jp); font-size: 12px; line-height: 1.7; }
+
+/* 利用者の重なりと、段階ごとの人数 */
+.overlap-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; margin-bottom: 10px; font-family: var(--font-jp); font-size: 12px; }
+.overlap-head p { margin: 0; }
+.overlap + .fact { margin: 14px 0 0; }
+.overlap { display: flex; gap: 2px; }
+.overlap-part { flex: 1 1 0; min-width: 88px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.overlap-bar { display: block; height: 30px; margin-bottom: 6px; }
+.overlap-label { margin-right: 8px; font-family: var(--font-jp); font-weight: 700; }
+.overlap-part strong { font-size: 16px; }
+.overlap-part small { color: var(--muted); }
+.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 26px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); list-style: none; font-family: var(--font-jp); }
+.step { position: relative; padding: 0 16px; border-left: 1px solid var(--line); font-size: 11px; }
+.step:first-child { padding-left: 0; border-left: 0; }
+.step + .step::before { content: "›"; position: absolute; top: 21px; left: -6px; width: 11px; background: var(--surface); color: var(--green); font-size: 18px; font-weight: 700; line-height: 1; text-align: center; }
+.step h3 { margin: 0 0 4px; font-size: 12px; }
+.step-value { margin: 0 0 8px; color: var(--muted); }
+.step-value strong { color: var(--ink); font-family: var(--font-body); font-size: 27px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.step-bar { display: flex; gap: 2px; height: 8px; }
+.step-bar > span { flex: 1 1 0; min-width: 2px; }
+.step-bar > .is-new, .step-bar > .is-old, .step-bar > .is-unknown { background: var(--side); }
+.step ul { display: flex; flex-wrap: wrap; gap: 1px 10px; margin: 6px 0 8px; padding: 0; list-style: none; }
+.step ul li { background: none; }
+.step ul li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; background: var(--side); }
+.step ul li.c-signup::before { background: var(--c-signup); }
+.step ul li.c-stamp::before { background: var(--c-stamp); }
+.step-rate, .step-goal { margin: 0 0 4px; color: var(--muted); }
+.step-rate strong { display: block; color: var(--ink); font-family: var(--font-body); font-size: 15px; }
+.metrics.kpi-spots { margin-top: 18px; padding: 18px 0 0; border-top: 1px solid var(--line); }
+#views .bars-row, .media .bars-row { grid-template-columns: 170px minmax(0, 1fr) 92px; }
+.media .bars-row { grid-template-columns: 250px minmax(0, 1fr) 210px; }
+.media .bars-label small { display: block; color: var(--muted); font-size: 10px; font-weight: 400; }
+.media .bars-row.is-pick .bars-label::after { content: none; }
+.media .bars-row.is-pick .bars-label small::after { content: "›"; margin-left: 5px; color: var(--green); font-weight: 700; }
+#value .bars-row { grid-template-columns: minmax(0, 1fr) 110px 62px; }
+#value .bars-label { font-weight: 400; line-height: 1.5; }
+
+/* 大きさを濃さで見せるマスと、日×時間の表 */
+.tint { display: block; margin: -4px -6px; padding: 4px 6px; background: color-mix(in srgb, var(--c-stamp) calc(var(--v) * .42), transparent); }
+.tint small { display: block; color: #4d5b54; font-size: 10px; }
+.data-table tbody th small { font-weight: 400; }
+.heat-tools { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.heat-scroll { overflow-x: auto; }
+.heat { display: grid; grid-template-columns: 78px repeat(24, minmax(0, 1fr)) 56px; gap: 2px; min-width: 900px; align-items: center; font-size: 10px; font-variant-numeric: tabular-nums; }
+.heat-hour, .heat-foot { color: var(--muted); text-align: center; }
+.heat-foot { font-size: 9px; letter-spacing: -.02em; }
+.heat-day { font-family: var(--font-jp); font-size: 11px; white-space: nowrap; }
+.heat-day.is-main { font-weight: 700; }
+.heat-sum { font-size: 11px; font-weight: 700; text-align: right; }
+.heat-cell { height: 24px; padding: 0; border: 0; background: color-mix(in srgb, var(--c-site) var(--v), var(--paper)); color: var(--ink); font: 700 9px var(--font-body); cursor: pointer; }
+.heat-cell.is-dark { color: #fff; }
+.heat-cell:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+
 @media (max-width: 700px) {
   .dashboard-layout { display: block; }
   .sidebar { position: relative; height: auto; gap: 10px; padding: 11px 16px 8px; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -555,6 +644,14 @@ tr.is-pick:hover { background: rgba(22, 116, 87, .06); }
   .column-value { font-size: 9px; }
   .column-label { font-size: 9px; }
   .minis, .split { grid-template-columns: minmax(0, 1fr); }
+  .goals { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .step { padding: 0 0 12px; border-left: 0; border-bottom: 1px solid var(--line); }
+  .step + .step::before { content: none; }
+  .jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .jump .btn { flex: none; }
+  #views > div + div, #value > div + div { margin-top: 24px; }
+  #views .bars-row, .media .bars-row, #value .bars-row { grid-template-columns: minmax(0, 1fr) auto; }
   .columns-scroll { overflow-x: auto; }
   .columns.is-paired { min-width: 590px; }
   .pair-row { grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; }

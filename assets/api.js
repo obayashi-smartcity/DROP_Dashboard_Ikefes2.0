@@ -13,6 +13,7 @@
 
   const PAGES = [
     { file: "index.html", label: "Summary", icon: "M4 19V9m5 10V5m5 14v-7m5 7V3" },
+    { file: "kpi.html", label: "KPI", icon: "M19.4 9.5A8 8 0 1 1 14.5 4.4M15.6 10.9a4 4 0 1 1-2.5-2.7M12 12l8-8m-3.5.3v3.2h3.2" },
     { file: "funnel.html", label: "Summary詳細", icon: "M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14" },
     { file: "usage.html", label: "ページ利用", icon: "M4 5h16v14H4zM4 9h16M9 9v10" },
     { file: "inflow.html", label: "流入分析", icon: "M12 3v9m-3.5-3.5L12 12l3.5-3.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" },
