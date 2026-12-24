@@ -6,7 +6,7 @@
 
   D.start((t, meta) => {
     const X = D.drill(t, meta);
-    const access = D.userCounter(t("users"), meta).count("all", "all", X.everyDay);
+    const users = D.userCounter(t("users"), meta), siteUsers = users.count("site", D.DROP, X.everyDay);
     const has = (type) => (p) => p.acts[type].length > 0;
     const isHost = (p) => p.kind === "建物ホスト";
     const isNew = (p) => p.when === "新規";
@@ -18,7 +18,7 @@
     // ---- 段階ごとの内訳 ----
     const STAGES = [
       { label: "ログインした会員", unit: "人", test: (p) => p.visits.length > 0, open: openPeople("c-access") },
-      { label: "アカウント登録", unit: "人", test: isNew, open: openPeople("c-signup"), rate: (n) => "利用者の " + pct(n, access, 1) },
+      { label: "アカウント登録", unit: "人", test: isNew, open: openPeople("c-signup"), rate: (n) => "みんまちDROPの利用者の " + pct(n, siteUsers, 1) },
       { label: "スタンプを押した人", unit: "人", test: has("スタンプ"), open: openPeople("c-stamp") },
       { label: "投稿した人", unit: "人", test: has("投稿"), open: openPeople("c-post") },
       { label: "投稿", unit: "件", test: has("投稿"), count: posts, open: (title, list) => X.acts(title, "投稿", list.flatMap((p) => p.acts["投稿"])), rate: (n, list) => "1人 " + (n / list.length).toFixed(2) + "件", everyColumn: true },
@@ -28,18 +28,20 @@
     const rows = STAGES.flatMap((s) => KINDS.map(([kind, test], i) => ({
       s, kind, lead: !i, list: X.all.filter((p) => s.test(p) && test(p)), signups: X.all.filter((p) => isNew(p) && test(p)).length,
     })));
+    const USERS = [["利用者（人）", users.count("all", "all", X.everyDay), () => X.users()], ...D.SITES.map((s) => [s.key, users.count("site", s.key, X.everyDay), () => X.site(s.key)]),
+      ["両方を利用", D.bothOf(users, X.everyDay), () => X.both()]].map(([name, n, open], i) => ({ users: name, n, open, lead: !i }));
     /** 1つのマス。割合は、登録者と比べられる「合計」と「新規」の列にだけ出す（投稿の1人あたりは全部の列）。 */
     const cell = (r, column, test) => {
-      if (!r.s) return column === "合計" ? link(access, () => X.users()) : h("span", { class: "zero" }, "—");
+      if (r.users) return column === "合計" ? link(r.n, r.open) : h("span", { class: "zero" }, "—");
       const list = r.list.filter(test), n = r.s.count ? r.s.count(list) : list.length;
       const rate = !n || !(r.s.everyColumn || column === "合計" || column === "新規") ? null
         : r.s.rate ? r.s.rate(n, list) : r.s === STAGES[0] ? null : "登録者の " + pct(n, r.signups, 1);
       const name = [r.kind, column].filter((x) => x !== "合計").join("・");
       return [link(n, () => r.s.open(r.s.label + (name ? "：" + name : ""), list)), rate ? h("small", { class: "cell-rate" }, rate) : null];
     };
-    const all = [{ lead: true }, ...rows];
+    const all = [...USERS, ...rows];
     const table = D.table([
-      { label: "段階", cell: (r) => (!r.s ? "利用者（人）" : r.lead ? r.s.label + "（" + r.s.unit + "）" : h("span", { class: "sub-row" }, r.kind)) },
+      { label: "段階", cell: (r) => (r.users ? (r.lead ? r.users : h("span", { class: "sub-row" }, r.users)) : r.lead ? r.s.label + "（" + r.s.unit + "）" : h("span", { class: "sub-row" }, r.kind)) },
       { label: "合計", cell: (r) => cell(r, "合計", () => true) },
       ...X.WHEN.map((w) => ({ label: w, cell: (r) => cell(r, w, (p) => p.when === w) })),
     ], all, 0);

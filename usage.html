@@ -20,12 +20,12 @@
 <body class="is-pending">
   <main class="page">
     <section class="filter" id="filter" aria-label="期間の絞り込み"></section>
-    <section class="metrics cols-3" id="kpis" aria-label="主な数字"></section>
+    <section class="metrics cols-4" id="kpis" aria-label="主な数字"></section>
     <section class="section">
       <div class="section-heading"><h2>機能別の利用者</h2></div>
       <div class="section-body">
         <div id="funcs"></div>
-        <p class="note">人数は、運営と、地図から別のタブで開いたときの重複を除き、端末ごとに1人と数えています。1人が複数の機能を使うため、合計は利用者数と一致しません。割合は、期間内の利用者に対するものです。<br>埋め込みMAPは、地図上でスポットを表示するたびに1回と数えるため、閲覧数が多く出ます。<br>スポット閲覧の人数には、埋め込みMAPから別のタブでスポットのページを開いた人の一部が入っていません（その分を重複として除いているため）。閲覧数には入っています。</p>
+        <p class="note">運営を除き、端末ごとに1人と数えています。1人が複数の機能を使うため、合計は利用者数と一致しません。割合は、それぞれ（埋め込みMAP、みんまちDROP）の期間内の利用者に対するものです。<br>「MAP利用」は、みんまちDROPの機能のマップ画面です。イケフェス公式ページ用の埋め込みMAPとは別です。<br>埋め込みMAPは、地図上でスポットを表示するたびに1回と数えるため、閲覧数が多く出ます。</p>
       </div>
     </section>
     <section class="section">
@@ -35,11 +35,12 @@
       </div>
     </section>
     <section class="section">
-      <div class="section-heading"><h2>スポット別ランキング</h2>
+      <div class="section-heading"><h2>スポット別ランキング <small id="spot-total"></small></h2>
+        <div class="seg seg-sub" id="spot-sorts" role="group" aria-label="並べ替え"></div>
         <input class="input input-search" type="search" id="spot-search" placeholder="スポット名で探す" aria-label="スポット名で探す"></div>
       <div class="section-body">
         <div id="spots"></div>
-        <p class="note">今年のイケフェスのスポットだけを数えています。人数は、重複を除き、端末ごとに1人と数えています。閲覧数は、重複の分も入ります。</p>
+        <p class="note">今年のイケフェスのスポットだけを数えています。埋め込みMAPとみんまちDROPの両方で見た人は、どちらにも数えています。</p>
       </div>
     </section>
   </main>

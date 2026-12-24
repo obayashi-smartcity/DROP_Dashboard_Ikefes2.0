@@ -42,6 +42,22 @@
         <p class="note">いいね！は期間中に付いた数、閲覧は運営を除いた回数です。投稿した人は、アカウントの数です。</p>
       </div>
     </section>
+    <section class="section">
+      <div class="section-heading"><h2>昨年の仕込み投稿（昨年の建物ホストの投稿） <small id="past-count"></small></h2></div>
+      <div class="section-body">
+        <div id="past-total"></div>
+        <p class="note" id="past-note"></p>
+        <div class="minis" id="past-days"></div>
+        <h3 class="versus-title">今年の、直前に見ていたページ</h3>
+        <div id="past-from"></div>
+        <p class="note">昨年の投稿なので、上の投稿数・地図・一覧には入っていません。昨年の期間中に投稿されたものは、投稿日より前の閲覧がありません。</p>
+      </div>
+      <div class="section-heading is-sub"><h3>一覧</h3><div class="seg seg-sub" id="past-sorts" role="group" aria-label="昨年の仕込み投稿の並べ替え"></div></div>
+      <div class="section-body">
+        <div class="posts" id="past-list"></div>
+        <div id="past-more"></div>
+      </div>
+    </section>
     <dialog class="post-dialog" id="post-dialog" aria-label="投稿の詳細">
       <button class="post-dialog-close" id="post-dialog-close" type="button" aria-label="閉じる">&times;</button>
       <div class="post-dialog-shell" id="post-dialog-body"></div>
