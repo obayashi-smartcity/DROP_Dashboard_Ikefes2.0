@@ -402,9 +402,6 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pi
         return v if m and 10 <= int(m[1]) < 100 else "未回答・不明"   # 0代・100代以上は初期値のままとみられる
 
     kind_acc = lambda a: "運営" if a in op_acc else "建物ホスト" if a in official else "一般"
-    write("signup", ["date", "gender", "age", "kind", "count"],
-          [(*k, n) for k, n in sorted(Counter((day_of(u["created_at"]), u["gender"] or "無回答", age(u["age_group"]), kind_acc(u["account_id"]))
-                                              for u in joined).items())])
 
     # --- 投稿（IDは出さない。非公開（open_range が 1 以外）の投稿は、件数にだけ含める） ---
     post_pv = Counter(r["artwork_id_extracted_from_page_location"] for r in ga_all if not r["op"])
@@ -488,8 +485,11 @@ def build(src, out, ga_file, survey_file, user_file, moved_file, clicks_file, pi
 
     # --- 会員ごとの明細（画面の数字を押したときに出す） ---
     write("survey_items", ["survey", "q", "question", "type", "options"], [(*i[:4], "\t".join(i[4])) for i in items])
-    people_no = write_people(write, users, drops_pub, stamps_pub, likes_now, joined, pub, first, items, answers, visible, kind_acc, age,
+    people_no = write_people(write, users, drops_pub, stamps_pub, likes_now, joined, pub, first, started, items, answers, visible, kind_acc, age,
                              lambda eid, name="": spot_name(names, {**fallback, eid: fallback.get(eid) or name}, eid) if eid else "")
+    write("signup", ["date", "gender", "age", "kind", "first_site", "count"],
+          [(*k, n) for k, n in sorted(Counter((day_of(u["created_at"]), u["gender"] or "無回答", age(u["age_group"]), kind_acc(u["account_id"]), people_no[u["account_id"]]["first_site"])
+                                              for u in joined).items())])
     # question から後ろは、CSV を直接絞り込むための列
     text = {(i[0], i[1]): i[2] for i in items}
     write("survey", ["p", "survey", "q", "answer", "question", "kind", "when", "gender", "age", "yodoyabashi"],
@@ -543,7 +543,7 @@ def pack(counter):
     return "\t".join(f"{k}:{n}" for k, n in counter.most_common())
 
 
-def write_people(write, users, drops, stamps, likes, joined, pub, first, items, answers, visible, kind_acc, age, spot):
+def write_people(write, users, drops, stamps, likes, joined, pub, first, started, items, answers, visible, kind_acc, age, spot):
     """期間中に、ログイン・登録・投稿・スタンプ・いいね！・アンケート回答のどれかをした会員（運営を除く）の表を書く。
 
     people：会員の一覧。visits：日ごとの閲覧。actions：投稿・スタンプ・いいね！の1件ずつ。{account_id: people の1行} を返す。
@@ -574,6 +574,18 @@ def write_people(write, users, drops, stamps, likes, joined, pub, first, items, 
         r = min(rows, key=lambda r: to_time(r["event_date_time_jp"]), default=None)
         return (r["inflow_category"], r["source_description"], r["entry"], r["landing"]) if r else ("", "", "", "")
 
+    def first_site(a):
+        """初回の着地先（この人がログインした端末の first_visit で、最初に開いたページのサイト）。端末が複数あるときは、期間中の最も早いもの。"""
+        mine = devices.get(a, ())
+        if not mine:
+            return "ログイン記録なし"
+        if visit(a)[0]:
+            return MAP if visit(a)[2] in MAP_FUNCS else DROP
+        if any(d in first for d in mine):
+            return MAP   # 重複の端末。GA の着地先はみんまちDROPだが、埋め込みMAPから別のタブで開いたもの
+        # ほかのイベント（中之島版など）のページから始めた人は、みんまちDROPに入れる
+        return DROP if any(d in started for d in mine) else "既存ユーザー（期間前から利用）"
+
     order = lambda a: (when(a) == "登録日不明", by_acc.get(a, {}).get("created_at") or "9", first_act.get(a, "9"), a)
     everyone = sorted({*devices, *new, *(x[1] for x in acts), *(x[0] for x in answers)}, key=order)
     no = {a: i for i, a in enumerate(everyone, 1)}
@@ -586,7 +598,7 @@ def write_people(write, users, drops, stamps, likes, joined, pub, first, items, 
 
     # login から後ろは、この CSV を直接分析するための列（画面では使わない）。login・posts・stamps・prize で、画面の人数を再現できる
     head = ["p", "name", "dup", "kind", "when", "joined", "gender", "age", "inflow", "source", "entry", "landing",
-            "login", "posts", "stamps", "prize", "onsite_survey", "yodoyabashi", "signup_from"]
+            "login", "posts", "stamps", "prize", "onsite_survey", "yodoyabashi", "signup_from", "first_site"]
     done = Counter((t, a) for t, a, *_ in acts)
     applied = {a for a, kind, *_ in answers if kind == "特典応募時"}
     yes = lambda v: "あり" if v else "なし"
@@ -599,7 +611,7 @@ def write_people(write, users, drops, stamps, likes, joined, pub, first, items, 
         rows.append((no[a], name[a], nth[name[a]] if same[name[a]] > 1 else "", kind_acc(a), w, "" if w == "登録日不明" else u["created_at"][:10],
                      u.get("gender") or "無回答", age(u.get("age_group")), *visit(a),
                      yes(a in views), done["投稿", a], done["スタンプ", a], yes(a in applied), "対面参加" if yodoyabashi.get(a) == "体験した" else "", yodoyabashi.get(a, ""),
-                     SIGNUP_FROM.get(u["inflow_event_id"], u["inflow_event_id"] or "不明") if w == "新規" else ""))
+                     SIGNUP_FROM.get(u["inflow_event_id"], u["inflow_event_id"] or "不明") if w == "新規" else "", first_site(a)))
     # dup：同じ名前の人がいるときだけ、登録が早い順の番号
     write("people", head, rows)
     write("visits", ["p", "date", "pv", "funcs"], [(no[a], d, sum(c.values()), pack(c)) for a in everyone for d, c in sorted(views[a].items())])

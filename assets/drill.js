@@ -153,15 +153,18 @@
     const dupNote = (list) => (list.some((p) => p && p.dup !== "") ? note(DUP_NOTE) : null);
 
     // ---- 人の一覧 ----
+    /** 会員の初回の着地先。[dash_people.csv・dash_signup.csv の first_site, 凡例の名前, 色] */
+    const FIRST = [[DROP, "初回：みんまちDROP", "c-site"], [MAP, "初回：埋め込みMAP", "c-map"], ["既存ユーザー（期間前から利用）", "既存ユーザー（期間前から利用）", "c-before"], ["ログイン記録なし", "ログイン記録なし", "c-nolog"]];
     const DIMS = [
       ["種類", (p) => p.kind, ["一般", "建物ホスト"]], ["新規・既存", (p) => p.when, WHEN], ["登録元", (p) => p.signup_from || "期間中の登録ではない"],
+      ["初回の着地先", (p) => p.first_site, FIRST.map(([k]) => k)],
       ["したこと", did, ["投稿した", "スタンプを押した", "いいね！した", "特典に応募した", "どれもしていない"]],
       ["性別", (p) => p.gender], ["年代", (p) => p.age, ["10代", "20代", "30代", "40代", "50代", "60代", "70代", "80代", "90代", "未回答・不明"]],
       ["お住まい", answer(AREA), AREA && [...AREA.options, "回答なし"]], ["イケフェスの参加回数", answer(TIMES), TIMES && [...TIMES.options, "回答なし"]],
       ["最初の流入", (p) => p.inflow || "記録なし"],
     ];
     const PEOPLE_CSV = [
-      ["ニックネーム", (p) => p.name], ["同名の番号", (p) => p.dup], ["種類", (p) => p.kind], ["新規・既存", (p) => p.when], ["登録日", (p) => p.joined], ["登録元", (p) => p.signup_from], ["性別", (p) => p.gender], ["年代", (p) => p.age],
+      ["ニックネーム", (p) => p.name], ["同名の番号", (p) => p.dup], ["種類", (p) => p.kind], ["新規・既存", (p) => p.when], ["登録日", (p) => p.joined], ["登録元", (p) => p.signup_from], ["初回の着地先", (p) => p.first_site], ["性別", (p) => p.gender], ["年代", (p) => p.age],
       ["お住まい", answer(AREA)], ["イケフェスの参加回数", answer(TIMES)], ["最初の流入", (p) => p.inflow], ["流入元", (p) => p.source], ["着地先", (p) => p.landing], ["閲覧した日数", (p) => p.visits.length], ["閲覧数", (p) => sum(p.visits, (v) => v.pv)],
       ["投稿", (p) => p.acts["投稿"].length], ["スタンプ", (p) => p.acts["スタンプ"].length], ["いいね！", (p) => p.acts["いいね！"].length], ["特典応募", (p) => (applied(p) ? "あり" : "")],
     ];
@@ -169,7 +172,7 @@
       const count = (type) => ({ label: type, cell: (p) => (p.acts[type].length ? num(p.acts[type].length) : h("span", { class: "zero" }, "0")) });
       const sorted = [...list].sort((a, b) => b.acts["投稿"].length - a.acts["投稿"].length || b.acts["スタンプ"].length - a.acts["スタンプ"].length || b.acts["いいね！"].length - a.acts["いいね！"].length || a.p - b.p);
       return block("", head("人の一覧", csvButton(title, PEOPLE_CSV, sorted)), D.table([
-        { label: "ニックネーム", cell: (p) => nameOf(p) }, { label: "種類", left: true, cell: (p) => p.kind }, { label: "新規・既存", left: true, cell: (p) => p.when },
+        { label: "ニックネーム", cell: (p) => nameOf(p) }, { label: "種類", left: true, cell: (p) => p.kind }, { label: "新規・既存", left: true, cell: (p) => p.when }, { label: "初回の着地先", left: true, cell: (p) => p.first_site },
         count("投稿"), count("スタンプ"), count("いいね！"),
       ], sorted, 20, person), dupNote(list), note(WHEN_NOTE), list.some((p) => p.when === "登録日不明") ? note(UNKNOWN_NOTE) : null);
     }
@@ -209,7 +212,7 @@
         links([["投稿", p.acts["投稿"].length, "件", () => openActions(p.name + "の投稿", "投稿", p.acts["投稿"])], ["スタンプ", p.acts["スタンプ"].length, "件", () => openActions(p.name + "のスタンプ", "スタンプ", p.acts["スタンプ"])],
           ["いいね！", p.acts["いいね！"].length, "件", () => openActions(p.name + "のいいね！", "いいね！", p.acts["いいね！"])]]),
         block("プロフィール", h("dl", { class: "drill-facts" }, fact("登録日", p.joined ? p.joined.replace(/-/g, "/") : "なし（データベースに直接追加したアカウント）"), p.signup_from ? fact("登録元", p.signup_from) : null, fact("性別", p.gender), fact("年代", p.age), fact("お住まい", answer(AREA)(p)),
-          fact("イケフェスの参加", answer(TIMES)(p)), fact("最初の流入", p.inflow ? p.inflow + (p.source ? "（" + p.source + "）" : "") : "記録なし"), p.landing ? fact("着地先", p.landing) : null, fact("ログイン中の閲覧", views ? num(views) + "ページ（" + p.visits.length + "日）" : "記録なし"))),
+          fact("イケフェスの参加", answer(TIMES)(p)), fact("初回の着地先", p.first_site), fact("最初の流入", p.inflow ? p.inflow + (p.source ? "（" + p.source + "）" : "") : "記録なし"), p.landing ? fact("着地先", p.landing) : null, fact("ログイン中の閲覧", views ? num(views) + "ページ（" + p.visits.length + "日）" : "記録なし"))),
         timeline(log, line),
         answered.length ? block("アンケートの回答", h("dl", { class: "drill-answers" }, answered.map((i) => [h("dt", {}, i.question, h("small", {}, i.survey)), h("dd", {}, h("ul", {}, p.answers.get(i.survey + i.q).map((a) => h("li", {}, a))))]))) : null);
     }
@@ -451,6 +454,6 @@
     }
 
     return { items, answersOf, options: optionBars, freeText, VISIT, DIMS, csvButton, all, actions, posts, everyDay, applied, experienced, did, nameOf, dupNote, DUP_NOTE, WHEN, joinedIn, actsIn, members,
-      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, site: openSite, both: openBoth, visitor: openVisitor, moved: openMoved, pages: openPages, clicks: openClicks, dailySites, devicePairs, SITE_NOTE, DIRECT_NOTE, SEEN, FLOWS, FLOW_NOTE, inflow: openInflow, isMap, survey: openSurvey, listed: openListed, range };
+      people: openPeople, person, acts: openActions, users: openUsers, day: openDay, func: openFunc, device: openDevice, spot: openSpot, site: openSite, both: openBoth, visitor: openVisitor, moved: openMoved, pages: openPages, clicks: openClicks, dailySites, devicePairs, SITE_NOTE, DIRECT_NOTE, SEEN, FLOWS, FLOW_NOTE, FIRST, inflow: openInflow, isMap, survey: openSurvey, listed: openListed, range };
   };
 })();

@@ -22,6 +22,9 @@
   --c-map: #c0851a;
   --c-site: #3b6ea8;
   --c-pin: #8f3d2e;   /* 埋め込みMAPの中で、スポットをタップした分 */
+  /* 会員の初回の着地先がわからない人 */
+  --c-before: #4f9c8f;
+  --c-nolog: #d3dad4;
   --font-body: "DM Sans", "Zen Kaku Gothic New", "Yu Gothic", Meiryo, sans-serif;
   --font-jp: "Zen Kaku Gothic New", "Yu Gothic", Meiryo, sans-serif;
   font-family: var(--font-body);
@@ -241,12 +244,16 @@ h1 { margin-bottom: 0; font-family: var(--font-jp); font-size: 38px; font-weight
 .c-map { background: var(--c-map); }
 .c-site { background: var(--c-site); }
 .c-pin { background: var(--c-pin); }
+.c-before { background: var(--c-before); }
+.c-nolog { background: var(--c-nolog); }
 .mark { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; padding: 0; background: none; list-style: none; font-family: var(--font-jp); font-size: 12px; }
 .legend li { display: flex; align-items: center; background: none; }
 .legend li::before { content: ""; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--c-map); }
 .legend li.c-site::before { background: var(--c-site); }
 .legend li.c-pin::before { background: var(--c-pin); }
+.legend li.c-before::before { background: var(--c-before); }
+.legend li.c-nolog::before { background: var(--c-nolog); }
 .section-heading h2 small { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
 a:focus-visible, .btn:focus-visible, .input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
@@ -280,6 +287,8 @@ a:focus-visible, .btn:focus-visible, .input:focus-visible { outline: 2px solid v
 .column-label small { display: block; font-size: 10px; }
 .column.is-main .column-label { color: var(--ink); font-weight: 700; }
 .column-plot { box-sizing: content-box; }
+.column-bar.is-stacked { display: flex; flex-direction: column-reverse; gap: 1px; overflow: hidden; opacity: 1; }
+.column-bar.is-stacked > span { flex: 0 1 0; min-height: 0; }
 .columns.is-small { gap: 3px; }
 /* 1日に2本を並べる縦棒 */
 .column-set { display: flex; gap: 2px; }

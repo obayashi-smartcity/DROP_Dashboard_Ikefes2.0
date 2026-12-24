@@ -108,20 +108,24 @@
   /**
    * 日別の縦棒。days は日付の配列、value(日付) は値。値は棒の上に直接書く。pick(日付) は押したときの動き。
    * series（[{ key, color, value(日付) }]）を渡すと、1日に2本を並べる。そのときの value は、押せる範囲に付ける合計の数。
+   * stacked（series と同じ形）を渡すと、1本の棒を色分けして積む。棒の上の数は value（合計）。
    */
-  function columns({ days, value, unit, color, series, mainDays = [], small, pick }) {
+  function columns({ days, value, unit, color, series, stacked, mainDays = [], small, pick }) {
     const lines = series || [{ color, value }];
     const max = Math.max(1, ...days.flatMap((d) => lines.map((s) => s.value(d))));
     const chart = h("ol", { class: "columns" + (small ? " is-small" : "") + (series ? " is-paired" : "") }, days.map((d) => {
       const main = mainDays.includes(d), n = value(d), values = lines.map((s) => s.value(d));
-      const text = series ? series.map((s, i) => s.key + " " + num(values[i]) + unit).join("、") + "、合計 " + num(n) + unit : num(n) + unit;
+      const text = series ? series.map((s, i) => s.key + " " + num(values[i]) + unit).join("、") + "、合計 " + num(n) + unit
+        : num(n) + unit + (stacked && n ? "（" + stacked.filter((s) => s.value(d)).map((s) => s.key + " " + num(s.value(d))).join("、") + "）" : "");
       return h("li", { class: "column" + (main ? " is-main" : "") + (pick && n ? " is-pick" : ""), title: md(d) + "（" + weekday(d) + "）" + (main ? " 開催日" : "") + "：" + text },
         h("span", { class: "column-set" }, lines.map((s, i) => h("span", { class: "column-plot" },
           h("span", { class: "column-value" + (values[i] ? "" : " is-zero") }, num(values[i])),
-          h("span", { class: "column-bar " + s.color, style: "height:" + (values[i] / max) * 100 + "%" })))),
+          stacked ? h("span", { class: "column-bar is-stacked", style: "height:" + (values[i] / max) * 100 + "%" }, stacked.filter((x) => x.value(d)).map((x) => h("span", { class: x.color, style: "flex-grow:" + x.value(d) })))
+            : h("span", { class: "column-bar " + s.color, style: "height:" + (values[i] / max) * 100 + "%" })))),
         h("span", { class: "column-label" }, md(d), h("small", {}, weekday(d))),
         hit(pick && n ? () => pick(d) : null, md(d) + " " + text));
     }));
+    if (stacked) return h("div", {}, legend(stacked), chart);
     return series ? h("div", {}, legend(series), h("div", { class: "columns-scroll" }, chart)) : chart;
   }
 
@@ -135,14 +139,14 @@
         hit(p.pick, x.label + " " + p.key + " " + num(p.value) + unit)))))));
   }
 
-  /** 横棒の一覧。items = [{ label, note, value, text, pick }]。並び順は呼び出し側で決める。full は棒が満杯になる値（省くと最大値）。 */
+  /** 横棒の一覧。items = [{ label, note, value, text, pick }]。並び順は呼び出し側で決める。項目に color があれば、その棒だけ色を変える。full は棒が満杯になる値（省くと最大値）。 */
   function bars(items, color, unit, full) {
     if (!items.length) return h("p", { class: "empty-state" }, "この条件に当てはまるデータはありません。期間や条件を変えてください。");
     const max = full || Math.max(1, ...items.map((x) => x.value));
     return h("div", { class: "bars" }, items.map((x) =>
       h("div", { class: "bars-row" + (x.pick ? " is-pick" : ""), title: x.label + "：" + num(x.value) + unit },
         h("div", { class: "bars-label" }, x.label, x.note ? h("small", {}, x.note) : null),
-        h("div", { class: "bar-track" }, h("span", { class: "bar-seg " + color, style: "width:" + (x.value / max) * 100 + "%" })),
+        h("div", { class: "bar-track" }, h("span", { class: "bar-seg " + (x.color || color), style: "width:" + (x.value / max) * 100 + "%" })),
         h("div", { class: "bars-value" }, h("strong", {}, num(x.value)), unit, x.text ? h("small", {}, x.text) : null),
         hit(x.pick, x.label + " " + num(x.value) + unit))));
   }
