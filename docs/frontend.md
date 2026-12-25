@@ -89,14 +89,17 @@ HTML の `<main>` には、`<section class="filter" id="filter" aria-label="期�
 | 部品 | 使い方 |
 |---|---|
 | `D.num(n)` / `D.pct(n, 全体)` / `D.md("2026-10-24")` / `D.sum(配列, 関数)` | 桁区切り／割合／`10/24`／合計 |
-| `D.daysOf(meta)` / `D.mainDaysOf(meta)` | 期間の日付の配列／開催日 |
-| `D.periodFilter(要素, meta, 関数)` | 期間の絞り込み。全期間・開催前・開催日・開催後のボタンと日付。関数は、作ったときにも1回呼ばれる |
+| `D.daysOf(meta)` / `D.allDaysOf(meta)` / `D.mainDaysOf(meta)` | みんまちDROPの期間（10/19〜）の日付の配列／埋め込みMAPの期間（9/25〜）の日付の配列／開催日 |
+| `D.periodFilter(要素, meta, 関数, drop)` | 期間の絞り込み。全期間・10/18まで・10/19以降・開催前・開催日・開催後のボタンと日付。関数は、作ったときにも1回呼ばれる。`drop` を `true` にすると、みんまちDROPの期間（10/19〜）だけから選ぶ。**登録・投稿など、会員の数字のページは `true` にする** |
+| `D.periodOf(日付の配列)` | 日付の配列から期間を作る |
 | `D.oneDay(日付)` | 1日だけの期間。`has` だけを持つので、人数や回数を数えるときに使う |
 | `D.userCounter(rows, meta)` | `.count(dim, key, 期間)`＝人数（重複なし）、`.keys(dim)`＝項目の一覧 |
 | `D.pvCounter(rows)` | `(dim, key, 期間)`＝回数 |
+| `D.daysIn(meta)` | `dash_users.csv` の mask を、来た日の配列にする関数を作る。mask は37桁あり、`&` や `<<` では計算できないので、必ずこれか `D.userCounter` を使う |
 | `D.bothOf(users, 期間)` | 両方のサイトを使った人 |
-| `D.metric({label, value, unit, sub, target, color, mark, pick})` | 数字のタイル。`target` を渡すと達成率の棒が付く（棒の色の `color` も渡す） |
-| `D.columns({days, value, unit, color, series, stacked, mainDays, small, pick})` | 日別の縦棒。`series` で2本並べ、`stacked` で積み上げ |
+| `D.VISITORS` | 利用者の新規・既存の `[区分の名前, 色, 短い名前]`。**区分の名前を文字で書かずに、これを使う** |
+| `D.metric({label, value, unit, sub, target, color, mark, pick, parts})` | 数字のタイル。`target` を渡すと達成率の棒が付く（棒の色の `color` も渡す）。`parts`（`[[名前, 数, 押したときの動き]]`）を渡すと、期間ごとの内訳が付く |
+| `D.columns({days, value, unit, color, series, stacked, mainDays, small, pick})` | 日別の縦棒。`series` で2本並べ、`stacked` で積み上げ。10/19 の前後の日が混ざると、2つのグラフに自動で分ける（目盛りも別）。前の期間に数がなければ、10/19 以降だけを出す |
 | `D.bars(items, color, unit, full)` | 横棒。`items` は `{label, value, text, note, color, pick}`。並び順は呼ぶ側で決める |
 | `D.barsTop(items, 数, color, unit, 単位の言葉)` | 横棒の先頭だけを出し、残りは「すべて表示」で出す。**上位だけで終わらせず、これで全件を見られるようにする** |
 | `D.pairs(items, unit)` | 2〜3本1組の横棒 |
@@ -121,7 +124,7 @@ HTML の `<main>` には、`<section class="filter" id="filter" aria-label="期�
 | `X.survey(見出し, 人の配列)`、`X.listed(見出し, 区分)`、`X.post(投稿)` | アンケート・対面参加者・投稿 |
 | `X.push(見出し, …中身)` と `X.total`、`X.block`、`X.note`、`X.links`、`X.csvButton` | 自分でパネルを組み立てる |
 
-よく使うデータ：`X.all`（会員の配列。`p.acts["投稿"]` などで、その人の記録）、`X.actions`、`X.posts`、`X.everyDay`（全期間）、`X.actsIn(種類, p)`、`X.joinedIn(p)`、`X.isWhole(p)`（全期間か。登録日のない人は、全期間のときだけ数える）、`X.applied(会員)`、`X.experienced(会員)`。
+よく使うデータ：`X.all`（会員の配列。`p.acts["投稿"]` などで、その人の記録）、`X.actions`、`X.posts`、`X.everyDay`（埋め込みMAPを含む全期間）、`X.HALVES`（`[["10/18まで", 期間], ["10/19以降", 期間]]`）、`X.actsIn(種類, p)`、`X.joinedIn(p)`、`X.isWhole(p)`（みんまちDROPの期間のすべてを含むか。登録日のない人は、全期間のときだけ数える）、`X.applied(会員)`、`X.experienced(会員)`。
 
 **決まり**
 

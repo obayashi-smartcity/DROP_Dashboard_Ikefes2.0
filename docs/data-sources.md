@@ -8,13 +8,14 @@
 
 | 元データ | 渡し方 | 中身 | 使う行 |
 |---|---|---|---|
-| `mart_ga.csv` | `--ga` か、元データのフォルダー | GA4 の記録を整えた表。1行＝1イベント | `page_view`、`first_visit` |
+| `mart_ga.csv` | `--ga` か、元データのフォルダー | GA4 の記録を整えた表。1行＝1イベント | `page_view`、`first_visit`。**9/25 から**（10/18 までは、埋め込みMAPの閲覧と、`first_visit` だけを使う） |
 | `mart_user.csv` | `--users` か、元データのフォルダー | アカウント。1行＝1アカウント（全イベント分） | すべて |
 | `mart_drop.csv` | 元データのフォルダー | 投稿。1行＝1件 | `post_collab_event_name` が `ikefes-2026` |
 | `mart_inspiration.csv` | 元データのフォルダー | いいね！。1行＝1件 | `inspiration_collab_event_name` が `ikefes-2026` |
 | `mart_stamp.csv` | 元データのフォルダー | スタンプ。1行＝1件 | `collab_event_name` が `ikefes-2026` |
-| read_more_click の CSV | `--clicks` | 埋め込みMAPの「Read more」のクリック。**期間の前の分も入れる** | すべて |
-| pin_click の CSV | `--pins` | 埋め込みMAPのピンのクリック | 期間中 |
+| read_more_click の CSV | `--clicks` | 埋め込みMAPの「Read more」のクリック | 9/25〜10/31。それより前の行があってもよい（使わない） |
+| pin_click の CSV | `--pins` | 埋め込みMAPのピンのクリック | 9/25〜10/31 |
+| 会員の初回の記録の CSV | `--first-visits` | 会員が使った端末の、9/24 以前の `first_visit`。会員が最初に開いたページだけに使う | 9/24 以前 |
 | 昨年の閲覧の CSV | `--past-ga` | 昨年の建物ホストの投稿の、昨年の閲覧 | 2025-10-17〜31 |
 | 昨年の mart のフォルダー | `--past-marts` | 昨年の投稿も入った `mart_drop.csv` と `mart_inspiration.csv` | `tenant` が `ikefes_host` |
 | アカウントの対応表 | `--moved` | 移行先と元のアカウントの組（`new_account_id`、`old_account_id`） | すべて |
@@ -54,6 +55,7 @@
 | `mart_inspiration` | `inspiration_id`（`check_accounts.py` だけ）、`artwork_id`、`inspiration_account_id`、`inspiration_occurred_at`、`inspiration_collab_event_name`、`inspiration_account_is_operation_member` |
 | `mart_stamp` | `action_id`（`check_accounts.py` だけ）、`action_account_id`、`action_occurred_at`、`event_id`、`event_name`、`collab_event_name`、`action_account_is_operation_member` |
 | read_more_click、pin_click | `event_date_time_jp`、`event_date_jp`、`user_pseudo_id`、`click_event_id`（スポット）、`page_location`、`category`、`is_operation_member` |
+| 会員の初回の記録 | `event_date_time_jp`、`event_date_jp`、`user_pseudo_id`、`page_location`、`page_location_display_page_name`、`page_location_display_page_name_grop`、`event_id_extracted_from_page_location`、`collab_event_name`、`inflow_category`、`is_operation_member` |
 | 昨年の閲覧 | `event_date_jp`、`user_pseudo_id`、`artwork_id`、`is_operation_member` |
 | データ連携 Excel | 「イベント一覧」A＝ID、E＝名称、H＝掲載状態、DN＝エリア。「公式認定ユーザー」A＝`account_id` |
 | アンケート Excel | 「設問マスター」A＝アンケートの種類、B＝番号、C＝設問、D＝単一・複数、F＝選択肢。「カンマ区切り」2行目＝見出し、`結合Account_ID` の列と、設問ごとの列 |
@@ -65,20 +67,37 @@
 `<プロジェクト>.<データセット>` は、引き継ぎ資料の値に置き換える。結果は CSV（UTF-8）で保存し、**表計算ソフトで開いて保存し直さない**（下の「落とし穴」）。
 
 ```sql
--- 閲覧と初めての利用
-SELECT *
+-- 閲覧と初めての利用（--ga）。埋め込みMAPの分があるので 9/25 から
+SELECT
+  event_date_time_jp, event_date_jp, event_name, page_location, page_referrer, ga_session_id, category,
+  account_id, user_id, CAST(user_pseudo_id AS STRING) AS user_pseudo_id, user_first_touch_timestamp,
+  event_id_extracted_from_page_location, artwork_id_extracted_from_page_location,
+  page_location_display_page_name, page_location_display_page_name_grop,
+  inflow_category, source_description, is_operation_member, collab_event_name
 FROM `<プロジェクト>.<データセット>.mart_ga`
-WHERE event_date_jp BETWEEN '2026-10-19' AND '2026-10-31'
+WHERE CAST(event_date_jp AS STRING) BETWEEN '2026-09-25' AND '2026-10-31'
   AND event_name IN ('page_view', 'first_visit');
 
 -- 保存する前の確認。first_visit があり、inflow_category の空が first_visit で0件であること
 SELECT event_name, COUNT(*) AS n, COUNTIF(IFNULL(inflow_category, '') = '') AS no_inflow
 FROM `<プロジェクト>.<データセット>.mart_ga`
-WHERE event_date_jp BETWEEN '2026-10-19' AND '2026-10-31'
+WHERE CAST(event_date_jp AS STRING) BETWEEN '2026-09-25' AND '2026-10-31'
   AND event_name IN ('page_view', 'first_visit')
 GROUP BY event_name;
 
--- 埋め込みMAPの「Read more」のクリック（--clicks）。10/19 より前も入れる
+-- 会員が使った端末の、9/24 以前の初めての利用（--first-visits）。端末の ID は、文字列にして桁を残す
+SELECT
+  event_date_time_jp, event_date_jp, event_name, page_location, page_referrer, CAST(user_pseudo_id AS STRING) AS user_pseudo_id,
+  event_id_extracted_from_page_location, page_location_display_page_name, page_location_display_page_name_grop,
+  inflow_category, source_description, is_operation_member, collab_event_name
+FROM `<プロジェクト>.<データセット>.mart_ga`
+WHERE event_name = 'first_visit'
+  AND CAST(event_date_jp AS STRING) < '2026-09-25'
+  AND user_pseudo_id IN (
+    SELECT user_pseudo_id FROM `<プロジェクト>.<データセット>.mart_ga`
+    WHERE CAST(event_date_jp AS STRING) BETWEEN '2026-10-19' AND '2026-10-31' AND IFNULL(CAST(account_id AS STRING), '') != '');
+
+-- 埋め込みMAPの「Read more」のクリック（--clicks）。リンク先を切り替える前（10/19 より前）も入れる
 SELECT event_date_time_jp, event_date_jp, user_pseudo_id, click_event_id, page_location, category, is_operation_member
 FROM `<プロジェクト>.<データセット>.mart_ga`
 WHERE event_name = 'read_more_click'
@@ -90,7 +109,7 @@ ORDER BY event_date_time_jp;
 SELECT event_date_time_jp, event_date_jp, user_pseudo_id, click_event_id, page_location, category, is_operation_member
 FROM `<プロジェクト>.<データセット>.mart_ga`
 WHERE event_name = 'pin_click'
-  AND CAST(event_date_jp AS STRING) BETWEEN '2026-10-19' AND '2026-10-31'
+  AND CAST(event_date_jp AS STRING) BETWEEN '2026-09-25' AND '2026-10-31'
   AND page_location LIKE '%/collab/upload/map/ikefes-2026%'
 ORDER BY event_date_time_jp;
 
@@ -133,6 +152,7 @@ py -3.12 tools/check_accounts.py "<新しい元データのフォルダー>" "<�
 | 取り直すもの | 一緒に取り直すもの | 理由 |
 |---|---|---|
 | `mart_ga` | pin_click | ピンを押した人から、`mart_ga` で見つけた重複の端末を除く。いまは2つとも端末の ID が同じ形に丸められていて、つながっている。片方だけを取り直すと、つながらなくなる |
+| 会員の初回の記録 | — | ログインに使った端末が変わらなければ、取り直さなくてよい。端末の ID は桁が残っているので、スクリプトが `mart_ga` と同じ桁に丸めてつなぐ（`short_id()`）。つながらない端末があると止まる。`mart_ga` を丸めない形で取り直したときは、`short_id()` も見直す |
 | `mart_drop`・`mart_stamp`・`mart_inspiration` のどれか | ほかの2つと、`mart_user`、対応表 | アカウントの移行が進んでいると、ファイルごとに ID が違う |
 | `mart_user` | 対応表 | 対応表の移行先と元のアカウントが、両方とも `mart_user` にいないと、スクリプトが止まる。会員の属性（年代など）が変わっていることもある |
 | read_more_click、昨年の閲覧 | — | 端末の ID を、ほかの表とつないでいない |
@@ -144,7 +164,9 @@ py -3.12 tools/check_accounts.py "<新しい元データのフォルダー>" "<�
 |---|---|
 | 端末の ID の桁が減り、別の端末が1つにまとまる。初回日時が `1.79281E+15` のようになる | CSV を表計算ソフトで開いて保存すると、長い数字が丸められる。**BigQuery から書き出したままのファイルを使う**。いま使っている `mart_ga` の CSV と pin_click の CSV は、すでにこの形（小数部が丸められている）。read_more_click と昨年の閲覧は丸められていないので、**端末の ID で `mart_ga` とつなげない**。`mart_ga` を取り直すと、人数がわずかに変わる可能性がある |
 | 流入分析が作れない | `first_visit` を取り出していないか、`inflow_category` が空。スクリプトが止めて知らせる |
-| ComingSoonページの行がない | read_more_click を期間中だけで取り出している。期間の前も入れる |
+| ComingSoonページの行がない | read_more_click を 10/19 からで取り出している。9/25 から入れる |
+| 10/18 までの埋め込みMAPの `collab_event_name` が、`ikefes-2026` でない | 元データでは、10/19 より前の記録がほかのイベントの分になっている。スクリプトは、URL で埋め込みMAPを見分ける。イベントの名前で絞って取り出さない |
+| 同じ端末に `first_visit` が2回ある | まれにある。10/19 以降の記録を優先して使う（[metrics.md](metrics.md#利用者の新規既存)） |
 | 登録日がない会員がいる | データベースに直接追加した建物ホスト。誤りではない。期間中の登録に数え、`signup_from` を「直接追加」とする。実行結果の「データベースに直接追加した建物ホスト」が1人より増えたら確かめる |
 | 会員の年代が「0代」「100代」 | 初期値のままとみられる。「未回答・不明」に入れている |
 | 公式ページからの流入に、参照元がない人が多い | 公式ページに埋め込まれた地図からは、参照元が残らないことがある。「記録なし」として出す |
@@ -157,7 +179,9 @@ py -3.12 tools/check_accounts.py "<新しい元データのフォルダー>" "<�
 
 | 定数 | 内容 |
 |---|---|
-| `EVENT`、`START`、`END`、`MAIN_DAYS` | イベントの名前、期間、開催日 |
+| `EVENT`、`START`、`END`、`MAIN_DAYS` | イベントの名前、みんまちDROPの期間、開催日 |
+| `MAP_START` | 埋め込みMAPの期間の初日。`START` と同じ日にすると、期間は1つになる |
+| `NEW`、`NEW_EARLY`、`OLD`、`START_…` | 新規・既存と、使い始め方の区分の名前。日付が入っているので直す。`tools/check_data.py`、`assets/charts.js`（`VISITORS`）、`assets/drill.js`（`START_NOTE`）にも同じ名前がある |
 | `SPOT_PREFIX` | 今年のスポットの ID の始まり |
 | `MAP_URL` | 埋め込みMAPの URL |
 | `LINK_SWITCHED` | 「Read more」のリンク先を切り替えた時刻 |

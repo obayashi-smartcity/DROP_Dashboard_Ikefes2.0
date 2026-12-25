@@ -20,20 +20,21 @@
 
 ## 表示用データを作る
 
-Python 3.12 で、このリポジトリのフォルダーから実行します。追加のインストールは不要で、数秒で終わります。
+Python 3.12 で、このリポジトリのフォルダーから実行します。追加のインストールは不要で、1分以内に終わります。
 
 ```sh
-py -3.12 tools/build_data.py "<元データのフォルダー>" "<出力フォルダー>" --ga "<mart_ga の CSV>" --survey "<アンケート分析用の Excel>" --users "<mart_user の CSV>" --moved "<アカウントの対応表>" --pins "<pin_click の CSV>" --clicks "<read_more_click の CSV>" --past-ga "<昨年の閲覧の CSV>" --past-marts "<昨年の投稿も入った mart のフォルダー>"
+py -3.12 tools/build_data.py "<元データのフォルダー>" "<出力フォルダー>" --ga "<mart_ga の CSV>" --survey "<アンケート分析用の Excel>" --users "<mart_user の CSV>" --moved "<アカウントの対応表>" --pins "<pin_click の CSV>" --clicks "<read_more_click の CSV>" --first-visits "<会員の初回の記録の CSV>" --past-ga "<昨年の閲覧の CSV>" --past-marts "<昨年の投稿も入った mart のフォルダー>"
 ```
 
 | 指定 | 内容 | 省いたとき |
 |---|---|---|
-| `--ga` | mart_ga の CSV（`page_view` と `first_visit` の行。取り出し方は docs/data-sources.md） | 元データのフォルダーの `mart_ga.csv` |
+| `--ga` | mart_ga の CSV（9/25〜10/31 の、`page_view` と `first_visit` の行。取り出し方は docs/data-sources.md） | 元データのフォルダーの `mart_ga.csv` |
 | `--survey` | アンケート分析用の Excel | 元データのフォルダーから探す |
 | `--users` | mart_user の CSV | 元データのフォルダーの `mart_user.csv` |
 | `--moved` | アカウントの移行先と元のアカウントの対応表（`new_account_id`、`old_account_id` の2列） | 使わない。期間のあとに登録したアカウントの記録があり、対応表にないときは、エラーで止まる |
-| `--clicks` | 埋め込みMAPの `read_more_click` の CSV。期間の前の分も入れる | 省けない |
-| `--pins` | 埋め込みMAPの `pin_click`（ピンを押した記録）の CSV | 省けない |
+| `--clicks` | 埋め込みMAPの `read_more_click` の CSV。リンク先を切り替える前（10/19 より前）の分も入れる | 省けない |
+| `--pins` | 埋め込みMAPの `pin_click`（ピンを押した記録）の CSV。9/25〜10/31 | 省けない |
+| `--first-visits` | 会員が使った端末の、9/24 以前の `first_visit` の CSV | 省けない |
 | `--past-ga` | 昨年の建物ホストの投稿（tenant が `ikefes_host`）の、昨年の閲覧の CSV | 省けない |
 | `--past-marts` | 昨年の投稿も入った `mart_drop.csv` と `mart_inspiration.csv` のフォルダー | 省けない |
 

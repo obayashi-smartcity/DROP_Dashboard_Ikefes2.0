@@ -32,7 +32,7 @@ py -3.12 tools/check_accounts.py "<新しい元データのフォルダー>" "<�
 ### 3. CSV を作る
 
 ```sh
-py -3.12 tools/build_data.py "<元データのフォルダー>" "<出力フォルダー>" --ga "<mart_ga の CSV>" --survey "<アンケート分析用の Excel>" --users "<mart_user の CSV>" --moved "<アカウントの対応表>" --pins "<pin_click の CSV>" --clicks "<read_more_click の CSV>" --past-ga "<昨年の閲覧の CSV>" --past-marts "<昨年の投稿も入った mart のフォルダー>"
+py -3.12 tools/build_data.py "<元データのフォルダー>" "<出力フォルダー>" --ga "<mart_ga の CSV>" --survey "<アンケート分析用の Excel>" --users "<mart_user の CSV>" --moved "<アカウントの対応表>" --pins "<pin_click の CSV>" --clicks "<read_more_click の CSV>" --first-visits "<会員の初回の記録の CSV>" --past-ga "<昨年の閲覧の CSV>" --past-marts "<昨年の投稿も入った mart のフォルダー>"
 ```
 
 - 数秒〜1分ほどで終わる。出力先は、まず**新しい一時フォルダー**（git の対象外）にする。いまの CSV と見比べてから、`.memo/03_表示用データ` に入れ替える。
@@ -44,7 +44,9 @@ py -3.12 tools/build_data.py "<元データのフォルダー>" "<出力フォ�
 | `first_visit` の行がない、流入の区分が空 | `mart_ga` を取り出し直す |
 | 期間のあとに登録したアカウントの記録がある | 対応表の更新を依頼者に頼む |
 | 建物ホストに加えるアカウントがない | ニックネームが変わっていないか確かめ、`EXTRA_HOSTS` を直す |
-| 切り替える前のクリックがない | read_more_click を、期間の前も含めて取り出し直す |
+| 切り替える前のクリックがない | read_more_click を、10/19 より前も含めて取り出し直す |
+| 記録のない日がある | `mart_ga` か pin_click を、9/25 から取り出し直す |
+| 会員の初回の記録の端末がつながらない | 端末の ID の桁を確かめる（[data-sources.md](data-sources.md#一部だけを取り直すとき)） |
 | ID かメールアドレスが含まれている | 出力を使わない。足した列に ID が入っていないか調べる |
 
 ### 4. 検算する
@@ -82,7 +84,7 @@ py -3.12 tools/serve_local.py
 cd tools/screen_test
 npm install        # 初回だけ
 npm run pages      # GAS の動き、ログイン、全ページの表示（PC・スマートフォン）
-npm run drill      # 押した数字と、開いた先の数字が同じか（全ページ）
+npm run drill      # 押した数字と、開いた先の数字が同じか（全ページ。期間を選べるページは、10/18まで・10/19以降でも）
 ```
 
 - `gas/dashboard/コード.gs` を手元で動かして、CSV を返す。Drive や公開中の GAS にはつながない。
