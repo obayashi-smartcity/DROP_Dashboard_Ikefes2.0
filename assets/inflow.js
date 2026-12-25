@@ -22,7 +22,7 @@
     const clicks = t("map_clicks");
     let list = [], kind = ALL, period = null;
 
-    // リンク先が ComingSoonページだったときのクリック。期間の前の参考値なので、期間の絞り込みでは変えない
+    // リンク先が ComingSoonページだったときのクリック。切り替え前の参考値なので、期間の絞り込みでは変えない
     const SOON = "ComingSoonページ", soon = clicks.find((r) => r.link === SOON && r.kind === "合計"), soonDays = clicks.filter((r) => r.link === SOON && r.kind === "日").map((r) => String(r.key)).sort();
     put("soon", D.metric({ label: SOON + "への移動", value: soon.clicks, unit: "回", sub: num(soon.users) + "人", pick: () => X.clicks(SOON) }));
     put("soon-days", D.md(soonDays[0]) + "〜" + D.md(soonDays[soonDays.length - 1]) + " 11:13");
@@ -67,7 +67,7 @@
       put("duplicate", "別タブで開いて重複した " + num(count(inPeriod) - total) + "人は除いています。");
       put("daily", D.columns({ days: p.days, mainDays: D.mainDaysOf(meta), unit: "人", value: (d) => count(list.filter((r) => r.date === d)),
         series: D.SITES.map((s) => ({ ...s, value: (d) => count(list.filter((r) => r.date === d && isMap(r) === (s.key === D.MAP))) })),
-        pick: (d) => X.inflow({ from: d, to: d, days: [d], has: (x) => x === d }) }));
+        pick: (d) => X.inflow(D.oneDay(d)) }));
       const map = list.filter(isMap), site = list.filter((r) => !isMap(r));
       put("groups-total", "埋め込みMAPを除く " + num(count(site)) + "人");
       put("groups", D.bars(groupBy(site, (r) => r.category).map((r) => ({ label: r.category, value: r.users, text: D.pct(r.users, count(site)), pick: () => X.inflow(p, { map: false, category: r.category }) })), "c-site", "人"));

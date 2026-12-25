@@ -11,6 +11,7 @@ import csv
 import re
 import sys
 from collections import Counter, defaultdict
+from functools import lru_cache
 from pathlib import Path
 from statistics import mean, median
 
@@ -18,7 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MAP, DROP = "埋め込みMAP", "みんまちDROP"
 MAP_FUNCS = ("マップ内スポット情報", "埋め込みMAPそのもの")
 MOVED, NOT_MOVED = "埋め込みMAPから移動した人", "移動していない人"
-VISITORS = ("新規", "既存", "判定できず")
+VISITORS = ("新規（10/19以降）", "新規（9/25〜10/18）", "既存（9/24以前）", "判定できず")
+START_MAP = ("最初に埋め込みMAPを開いた（10/19以降）", "最初に埋め込みMAPを開いた（9/25〜10/18）")
 DIRECT = "直接追加"   # 会員登録の手続きを通さず、データベースに直接追加した建物ホスト。登録日がない
 DUPLICATE = "集計対象外（重複）"
 
@@ -49,28 +51,64 @@ meta = {r["key"]: r["value"] for r in load("dash_meta")}
 pv_rows = load("dash_pv")
 DAYS = [c for c in pv_rows[0] if re.fullmatch(r"\d{4}-\d\d-\d\d", c)]
 MAIN = meta["event_days"].split("|")
+DROP_DAYS, EARLY = [d for d in DAYS if d >= meta["start"]], [d for d in DAYS if d < meta["start"]]   # みんまちDROPの期間と、埋め込みMAPだけの期間
 USERS = {(r["dim"], r["key"]): [tuple(map(int, x.split(":"))) for x in r["days"].split()] for r in load("dash_users")}
-VIEWS = {(r["dim"], r["key"]): r for r in pv_rows}
-SPANS = {"閲覧数": DAYS, "開催前": [d for d in DAYS if d < min(MAIN)], "開催日": MAIN, "開催後": [d for d in DAYS if d > max(MAIN)], **{d: [d] for d in DAYS}}
+VIEWS = {(r["dim"], r["key"]): [int(r[d]) for d in DAYS] for r in pv_rows}
+KEYS = defaultdict(list)
+for _dim, _key in VIEWS:
+    KEYS[_dim].append(_key)
+SPANS = {"閲覧数": DAYS, "10/18まで": EARLY, "10/19以降": DROP_DAYS, "開催前": [d for d in DROP_DAYS if d < min(MAIN)], "開催日": MAIN, "開催後": [d for d in DAYS if d > max(MAIN)], **{d: [d] for d in DAYS}}
+BITS = [1 << i for i in (*(len(DROP_DAYS) + j for j in range(len(EARLY))), *range(len(DROP_DAYS)))]   # DAYS と同じ並び。mask は 10/19 が1ビット目で、9/25〜10/18 は 10/31 の後ろに続く
+
+
+@lru_cache(None)
+def first_days(dim, key):
+    """開始日ごとに「その日以降で、最初に来た日」ごとの人数を、早い日から積み上げた表。どの期間の人数も、1回で引ける。"""
+    table = [[0] * len(DAYS) for _ in DAYS]
+    for m, n in USERS.get((dim, key), ()):
+        came = None
+        for i in range(len(DAYS) - 1, -1, -1):
+            if m & BITS[i]:
+                came = i
+            if came is not None:
+                table[i][came] += n
+    return [[sum(row[:j + 1]) for j in range(len(row))] for row in table]
+
+
+@lru_cache(None)
+def running(dim, key):
+    """閲覧数を、最初の日から積み上げたもの。"""
+    out = [0]
+    for n in VIEWS.get((dim, key), [0] * len(DAYS)):
+        out.append(out[-1] + n)
+    return out
+
+
+AT = {d: i for i, d in enumerate(DAYS)}
 
 
 def users(dim, key, days):
-    """期間内の人数（重複なし）。画面の userCounter と同じ計算。"""
-    mask = sum(1 << DAYS.index(d) for d in days)
-    return sum(n for m, n in USERS.get((dim, key), ()) if m & mask)
+    """続いた日の期間の人数（重複なし）。画面の userCounter と同じ数になる。"""
+    return first_days(dim, key)[AT[days[0]]][AT[days[-1]]]
 
 
 def views(dim, key, days):
-    row = VIEWS.get((dim, key))
-    return sum(int(row[d]) for d in days) if row else 0
+    return running(dim, key)[AT[days[-1]] + 1] - running(dim, key)[AT[days[0]]]
 
 
 def keys(dim):
-    return [k for d, k in VIEWS if d == dim]
+    return KEYS[dim]
 
 
 def check_periods():
     """選べるすべての期間（開始日と終了日の組み合わせ）で、足し引きが合うか。"""
+    for (dim, key), masks in USERS.items():   # 表を引く計算が、mask を1つずつ調べる計算と同じか
+        for span, days in SPANS.items():
+            if len(days) > 1:
+                mask = sum(BITS[AT[d]] for d in days)
+                same("人数の計算", (dim, key, span), users(dim, key, days), sum(n for m, n in masks if m & mask))
+    same("みんまちDROPは、10/18 までの記録がない", "", (users("site", DROP, EARLY), views("site", DROP, EARLY)), (0, 0))
+    same("10/18 までは、利用者＝埋め込みMAP", "", users("all", "all", EARLY), users("site", MAP, EARLY))
     for i in range(len(DAYS)):
         for j in range(i, len(DAYS)):
             days, at = DAYS[i:j + 1], f"{DAYS[i]}〜{DAYS[j]}"
@@ -105,7 +143,8 @@ def check_lists():
         for r in csv.DictReader(f):
             counted = r["人数に数える"] == "はい"
             for span in SPANS:
-                if n := int(r[span]):
+                if r[span] != "0":
+                    n = int(r[span])
                     cell = found[r["種別"], r["項目"], span]
                     cell[0] += counted
                     cell[1] += n
@@ -147,7 +186,9 @@ def check_lists():
     new = [r for r in devices if r["新しい利用者に数える"] == "はい"]
     # 流入分析の「埋め込みMAP」の人数＝最初に埋め込みMAPを開いた人のうち、期間中に埋め込みMAPの閲覧がある人＋閲覧の記録が残っていない人
     by_map = [r for r in new if r["着地先の区分"] != "埋め込みMAP以外"]
-    same("明細：最初に埋め込みMAPを開いた人", "流入分析と、使い始め方の列", {r["端末番号"] for r in by_map}, {r["端末番号"] for r in devices if r["使い始め"] == "最初に埋め込みMAPを開いた"})
+    for name, test in zip(START_MAP, (lambda r: r["流入日"] >= meta["start"], lambda r: r["流入日"] < meta["start"])):
+        same("明細：最初に埋め込みMAPを開いた人", "流入分析と、使い始め方の列：" + name, {r["端末番号"] for r in by_map if test(r)}, {r["端末番号"] for r in devices if r["使い始め"] == name})
+    same("明細：10/18 までの流入は、埋め込みMAPだけ", "", {r["着地先の区分"] for r in new if r["流入日"] < meta["start"]} <= set(MAP_FUNCS), True)
     inflow = [r for r in load("dash_inflow") if r["category"] != DUPLICATE]
     for col, name in (("date", "流入日"), ("category", "流入の種類"), ("source", "流入元"), ("entry", "着地先の区分"), ("landing", "着地先"), ("referrer", "参照元")):
         count = Counter()
@@ -166,6 +207,7 @@ def check_other_views():
     for dim in ("spot_page", "spot_map", "pin_spot"):
         same("閲覧のあるスポットは、掲載中のスポットの中にある", dim, sorted(set(keys(dim)) - listed), [])
     clicks = load("dash_map_clicks")
+    same("クリックの日は、期間の中", "", {r["key"] for r in clicks if r["kind"] == "日"} <= set(DAYS), True)
     for link in sorted({r["link"] for r in clicks}):
         by = {kind: total([r for r in clicks if r["link"] == link and r["kind"] == kind], "clicks") for kind in ("合計", "日", "スポット")}
         same("クリックの合計＝日別＝スポット別", link, len(set(by.values())), 1)
@@ -213,6 +255,11 @@ def check_members():
         visits[r["p"]] += int(r["pv"])
     same("ログイン中の閲覧", "人ごとの合計", {p["p"]: int(p["pv"]) for p in people if int(p["pv"])}, dict(visits))
     same("ログイン中の閲覧", "login の列", {p["p"] for p in people if p["login"] == "あり"}, set(visits))
+    same("最初に開いたページ", "空欄がない", [p["p"] for p in people if not (p["landing"] and p["landing_drop"])], [])
+    for col in ("landing", "landing_drop"):
+        same("最初に開いたページ", col + "：ログイン記録なし", {p["p"] for p in people if p[col] == "ログイン記録なし"}, {p["p"] for p in people if p["login"] != "あり"})
+    same("最初に開いたページ", "みんまちDROPの時刻は、期間の中", all(meta["start"] <= p["landing_drop_at"][:10] <= meta["end"] for p in people if p["login"] == "あり"), True)
+    same("最初に開いたページ", "流入分析に入る人の時刻は、期間の中", all(DAYS[0] <= p["landing_at"][:10] <= meta["end"] for p in people if p["inflow"]), True)
     same("初回の着地先", "ログイン記録なし", {p["p"] for p in people if p["first_site"] == "ログイン記録なし"}, {p["p"] for p in people if p["login"] != "あり"})
     survey = load("dash_survey")
     same("アンケート", "特典応募の印", {r["p"] for r in survey if r["survey"] == "特典応募時"}, {p["p"] for p in people if p["prize"] == "あり"})

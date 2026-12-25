@@ -12,26 +12,28 @@
 
   // ---- 日付・期間 ----
 
-  /** 開始日から終了日までの "YYYY-MM-DD" の配列 */
+  /** 開始日から終了日までの "YYYY-MM-DD" の配列。画面の期間（meta）を渡すと、みんまちDROPの期間（10/19 から）になる。 */
   function daysOf(meta) {
     const days = [];
     for (let t = Date.parse(meta.start); t <= Date.parse(meta.end); t += 86400000) days.push(new Date(t).toISOString().slice(0, 10));
     return days;
   }
+  /** 埋め込みMAPの期間（9/25 から）。10/18 までは、埋め込みMAPだけを数えている。 */
+  const allDaysOf = (meta) => daysOf({ start: meta.start_map, end: meta.end });
   const md = (ymd) => Number(ymd.slice(5, 7)) + "/" + Number(ymd.slice(8, 10));
   const weekday = (ymd) => "日月火水木金土"[new Date(ymd + "T00:00:00Z").getUTCDay()];
 
   /**
    * 期間の絞り込み。onChange({ from, to, has }) を、作ったときと変えたときに呼ぶ。
-   * from / to は日付、has(日付) は期間に入るかどうか。
+   * from / to は日付、has(日付) は期間に入るかどうか。drop を true にすると、みんまちDROPの期間だけから選ぶ（登録や投稿のページ）。
    */
-  function periodFilter(mount, meta, onChange) {
-    const days = daysOf(meta);
+  function periodFilter(mount, meta, onChange, drop = false) {
+    const days = drop ? daysOf(meta) : allDaysOf(meta), open = days.indexOf(meta.start);   // open：みんまちDROPの初日
     const main = String(meta.event_days).split("|").map((d) => days.indexOf(d));
     const first = Math.min(...main), last = Math.max(...main), end = days.length - 1;
-    const presets = [["全期間", 0, end], ["開催前", 0, first - 1], ["開催日", first, last], ["開催後", last + 1, end]];
+    const presets = [["全期間", 0, end], ...(open ? [[md(days[open - 1]) + "まで", 0, open - 1], [md(days[open]) + "以降", open, end]] : []), ["開催前", open, first - 1], ["開催日", first, last], ["開催後", last + 1, end]];
     let from = 0, to = end;
-    const buttons = presets.map(([label, a, b]) => h("button", { type: "button", class: "btn", onclick: () => set(a, b) }, label));
+    const buttons = presets.map(([label, a, b]) => h("button", { type: "button", class: "btn", title: md(days[a]) + "〜" + md(days[b]), onclick: () => set(a, b) }, label));
     const select = (label, onPick) => h("select", { class: "input input-date", "aria-label": label, onchange: (e) => onPick(Number(e.target.value)) },
       days.map((d, i) => h("option", { value: i }, md(d) + "（" + weekday(d) + "）")));
     const a = select("開始日", (v) => set(v, Math.max(v, to)));
@@ -48,21 +50,31 @@
     set(0, end);
   }
 
+  /** 選んだ期間を、日付の配列から作る。 */
+  const periodOf = (days) => ({ from: days[0], to: days[days.length - 1], days, has: (d) => days.includes(d) });
+
+  // 「どの日に来たか」（dash_users.csv の mask）は、日ごとのビット。10/19 が1ビット目で、9/25〜10/18 は 10/31 の後ろに続く。
+  // JavaScript のビット演算は32桁までなので、26桁ずつ、下と上に分けて調べる。
+  const HALF = 2 ** 26;
+  const bitDays = (meta) => { const drop = daysOf(meta), all = allDaysOf(meta); return [...drop, ...all.slice(0, all.length - drop.length)]; };
+  const halves = (list) => list.reduce((out, on, i) => { if (on) out[i < 26 ? 0 : 1] |= 1 << (i % 26); return out; }, [0, 0]);
+  /** mask を、来た日の配列（早い順）にする関数を作る。 */
+  const daysIn = (meta) => { const order = bitDays(meta); return (m) => order.filter((_, i) => (i < 26 ? m % HALF : Math.floor(m / HALF)) & (1 << (i % 26))).sort(); };
+
   /**
    * 期間内の利用者数（重複なし）を数える関数を作る。
-   * users 表の days は「mask:端末数」の並び。mask は、来た日を日ごとのビットで表したもの。
+   * users 表の days は「mask:端末数」の並び。
    */
   function userCounter(rows, meta) {
-    const days = daysOf(meta);
+    const days = bitDays(meta);
     const parsed = new Map(rows.map((r) => [r.dim + "\n" + r.key, String(r.days).split(" ").map((x) => x.split(":").map(Number))]));
     const count = (dim, key, period) => {
-      let mask = 0;
-      days.forEach((d, i) => { if (period.has(d)) mask |= 1 << i; });
-      return sum(parsed.get(dim + "\n" + key) || [], ([m, n]) => (m & mask ? n : 0));
+      const [low, high] = halves(days.map((d) => period.has(d)));
+      return sum(parsed.get(dim + "\n" + key) || [], ([m, n]) => ((m % HALF) & low || Math.floor(m / HALF) & high ? n : 0));
     };
     return { count, keys: (dim) => rows.filter((r) => r.dim === dim).map((r) => String(r.key)) };
   }
-  const oneDay = (d) => ({ has: (x) => x === d });
+  const oneDay = (d) => periodOf([d]);
 
   /** 期間内の閲覧数を数える関数を作る。pv 表は、日付の列にその日の閲覧数が入る。 */
   function pvCounter(rows) {
@@ -79,6 +91,8 @@
   const SITES = [{ key: DROP, color: "c-site" }, { key: MAP, color: "c-map" }];
   /** 埋め込みMAPの開き方（dash_users.csv の func）。これ以外の機能は、みんまちDROPのもの */
   const MAP_FUNCS = ["マップ内スポット情報", "埋め込みMAPそのもの"];
+  /** 利用者の新規・既存。[dash_users.csv の visitor, 色, 短い名前]。先頭の2つが新規 */
+  const VISITORS = [["新規（10/19以降）", "is-new", "10/19以降"], ["新規（9/25〜10/18）", "is-early", "9/25〜10/18"], ["既存（9/24以前）", "is-old", "9/24以前"], ["判定できず", "is-unknown", ""]];
   /** 期間内に両方を使った人。合計＝みんまちDROP＋埋め込みMAP−両方 */
   const bothOf = (users, period) => sum(SITES, (s) => users.count("site", s.key, period)) - users.count("all", "all", period);
   const legend = (items = SITES) => h("ul", { class: "legend" }, items.map((s) => h("li", { class: s.color }, s.label || s.key)));
@@ -91,8 +105,8 @@
   /** 画像。http(s) 以外の URL は使わない。 */
   const photo = (url, alt, cls) => (/^https?:\/\//.test(url) ? h("img", { src: url, alt, class: cls, loading: "lazy", onerror: (e) => e.target.classList.add("is-broken") }) : null);
 
-  /** 数字のタイル。target があれば達成率の棒、mark があれば見出しに色の印を付ける。 */
-  function metric({ label, value, unit, sub, target, color, mark, pick }) {
+  /** 数字のタイル。target があれば達成率の棒、mark があれば見出しに色の印、parts（[[名前, 数, 押したときの動き]]）があれば期間ごとの内訳を付ける。 */
+  function metric({ label, value, unit, sub, target, color, mark, pick, parts }) {
     const body = [
       h("span", { class: "metric-label" }, mark ? h("i", { class: "mark " + mark }) : null, label),
       h("strong", { class: "metric-value" }, num(value)),
@@ -101,6 +115,7 @@
         h("div", { class: "progress-bar " + color, style: "width:" + Math.min(100, (value / target) * 100) + "%" })) : null,
       target ? h("span", { class: "metric-sub" }, "目標 " + num(target) + " の " + pct(value, target)) : null,
       sub ? h("span", { class: "metric-sub" }, sub) : null,
+      parts ? h("ul", { class: "metric-parts" }, parts.map(([name, n, go]) => h("li", {}, name, h("button", { type: "button", class: "link", onclick: go }, num(n)), unit))) : null,
     ];
     return h("div", { class: "metric" + (pick ? " is-pick" : "") }, body, hit(pick, label + " " + num(value) + unit));
   }
@@ -109,11 +124,21 @@
    * 日別の縦棒。days は日付の配列、value(日付) は値。値は棒の上に直接書く。pick(日付) は押したときの動き。
    * series（[{ key, color, value(日付) }]）を渡すと、1日に2本を並べる。そのときの value は、押せる範囲に付ける合計の数。
    * stacked（series と同じ形）を渡すと、1本の棒を色分けして積む。棒の上の数は value（合計）。
+   * みんまちDROPが始まる前（9/25〜10/18）の日が混ざるときは、2つのグラフに分ける。前の期間に数がなければ、後の期間だけを出す。
    */
-  function columns({ days, value, unit, color, series, stacked, mainDays = [], small, pick }) {
+  function columns(options) {
+    const { days, value, series } = options, early = days.filter((d) => d < D.meta.start), late = days.filter((d) => d >= D.meta.start);
+    if (!early.length || !late.length) return columnChart(options);
+    if (!early.some(value)) return columnChart({ ...options, days: late });
+    const span = (list) => (list.length > 1 ? md(list[0]) + "〜" + md(list[list.length - 1]) : md(list[0])), only = series && series.filter((s) => early.some(s.value));
+    return h("div", { class: "columns-split" }, h("h4", {}, span(late)), columnChart({ ...options, days: late }),
+      h("h4", {}, span(early), h("small", {}, "埋め込みMAPだけの期間（棒の目盛りは、上のグラフと違います）")), columnChart({ ...options, days: early, ...(only && only.length === 1 ? { series: null, color: only[0].color } : {}) }));
+  }
+  function columnChart({ days, value, unit, color, series, stacked, mainDays = [], small, pick }) {
     const lines = series || [{ color, value }];
     const max = Math.max(1, ...days.flatMap((d) => lines.map((s) => s.value(d))));
-    const chart = h("ol", { class: "columns" + (small ? " is-small" : "") + (series ? " is-paired" : "") }, days.map((d) => {
+    const long = days.length > 16;
+    const chart = h("ol", { class: "columns" + (small ? " is-small" : "") + (series ? " is-paired" : "") + (long ? " is-long" : "") }, days.map((d) => {
       const main = mainDays.includes(d), n = value(d), values = lines.map((s) => s.value(d));
       const text = series ? series.map((s, i) => s.key + " " + num(values[i]) + unit).join("、") + "、合計 " + num(n) + unit
         : num(n) + unit + (stacked && n ? "（" + stacked.filter((s) => s.value(d)).map((s) => s.key + " " + num(s.value(d))).join("、") + "）" : "");
@@ -126,7 +151,8 @@
         hit(pick && n ? () => pick(d) : null, md(d) + " " + text));
     }));
     if (stacked) return h("div", {}, legend(stacked), chart);
-    return series ? h("div", {}, legend(series), h("div", { class: "columns-scroll" }, chart)) : chart;
+    if (series) return h("div", {}, legend(series), h("div", { class: "columns-scroll" }, chart));
+    return long ? h("div", { class: "columns-scroll" }, chart) : chart;
   }
 
   /** 2〜3本1組の横棒。items = [{ label, parts: [{ key, color, value, text, pick }] }]。棒の長さは、全部の中の最大値にそろえる。 */
@@ -185,7 +211,7 @@
   function shares(items, unit) {
     const total = sum(items, (x) => x.value);
     return h("div", { class: "shares" },
-      h("div", { class: "donut-figure" }, ring(items.map((x) => [x.color, total ? x.value / total : 0]), 0.008), h("strong", {}, num(total) + unit)),
+      h("div", { class: "donut-figure" + (total >= 10000 ? " is-wide" : "") }, ring(items.map((x) => [x.color, total ? x.value / total : 0]), 0.008), h("strong", {}, num(total) + unit)),
       h("ul", { class: "shares-list" }, items.map((x) => h("li", { class: x.color + (x.pick ? " is-pick" : "") },
         h("span", { class: "shares-label" }, x.label), h("strong", {}, pct(x.value, total)), h("small", {}, num(x.value) + unit), hit(x.pick, x.label + " " + num(x.value) + unit)))));
   }
@@ -208,5 +234,5 @@
   const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes.flat());
   const mainDaysOf = (meta) => String(meta.event_days).split("|");
 
-  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, pairs, legend, bars, barsTop, MAP, DROP, SITES, MAP_FUNCS, bothOf, donut, shares, table, put, mainDaysOf });
+  Object.assign(D, { num, pct, sum, daysOf, allDaysOf, md, periodFilter, periodOf, daysIn, userCounter, oneDay, pvCounter, photo, hit, metric, columns, pairs, legend, bars, barsTop, MAP, DROP, SITES, MAP_FUNCS, VISITORS, bothOf, donut, shares, table, put, mainDaysOf });
 })();

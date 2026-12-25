@@ -140,6 +140,6 @@
     }
     drawHosts(t, all.filter((p) => p.kind === "建物ホスト"), meta);
     search.oninput = () => { shown = PAGE_SIZE; render(); };
-    D.periodFilter(document.getElementById("filter"), meta, (p) => { period = p; shown = PAGE_SIZE; render(); });
+    D.periodFilter(document.getElementById("filter"), meta, (p) => { period = p; shown = PAGE_SIZE; render(); }, true);
   });
 })();

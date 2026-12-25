@@ -12,6 +12,7 @@
   const D = window.Dashboard;
   const { h, num, pct, put, sum, md, MAP, DROP } = D;
   const MOVED = "埋め込みMAPから移動した人", STAY = "移動していない人";   // dash_users.csv の from
+  const [[NEW]] = D.VISITORS;   // 10/19以降に初めて使った人（みんまちDROPの期間の新規）
 
   D.start((t, meta) => {
     const X = D.drill(t, meta), all = X.everyDay;
@@ -68,7 +69,7 @@
           ["移動していない人", peopleTerm("移動せずに登録した人", X.joinedIn(all).filter((p) => p.moved === "なし")), term(STAY, U("from", STAY), "人")]]
           : name === "オフライン体験者" ? (!hand[VISITORS] ? [] : [...(hand[NEWCOMERS] ? [["現地で新規登録した人で数える（手入力）", term(NEWCOMERS, hand[NEWCOMERS], "人"), term(VISITORS, hand[VISITORS], "人")]] : []),
             ["期間中に登録した人で数える（登録した人はアンケートの回答から）", n, term(VISITORS, hand[VISITORS], "人")]])
-          : [["埋め込みMAPだけの人も分母に入れる", n, term("利用者", U("all", "all"), "人", () => X.users())], ["初めて使った人だけを分母にする", n, term("新規の利用者", U("site_visitor", DROP + "|新規"), "人", () => X.visitor("新規", all, DROP))],
+          : [["埋め込みMAPだけの人も分母に入れる（9/25から）", n, term("利用者", U("all", "all"), "人", () => X.users())], ["10/19以降に初めて使った人だけを分母にする", n, term("新規の利用者", U("site_visitor", DROP + "|" + NEW), "人", () => X.visitor(NEW, all, DROP))],
             ["建物ホストを除く（分母は同じ）", peopleTerm("登録した一般の人", joined.filter((p) => !isHost(p))), s.users]];
         return { num: n, den: s.users, percent: true, digits: 1, ways };
       },
@@ -85,7 +86,7 @@
       "1人あたりの閲覧数": (name) => {
         const s = SEGMENTS[name], login = (label, list) => [label, term("ログイン中の閲覧", viewsOf(list), "回", () => openViews(label, list)), peopleTerm("ログインした会員", list.filter((p) => p.pv))];
         return { num: s.views, den: s.viewers, digits: 1, aside: name === "オフライン体験者" ? login("会員全体", X.all) : null, more: () => (name === "オフライン体験者" ? null : usedFuncs()),
-          ways: name === "全体" ? [["埋め込みMAPも入れる", term("すべての閲覧", V("all", "all"), "回"), term("利用者", U("all", "all"), "人", () => X.users())], login("会員だけ", X.all)]
+          ways: name === "全体" ? [["埋め込みMAPも入れる（9/25から）", term("すべての閲覧", V("all", "all"), "回"), term("利用者", U("all", "all"), "人", () => X.users())], login("会員だけ", X.all)]
             : name === "MAP流入者" ? [["移動していない人", term("みんまちDROPの閲覧", V("from", STAY), "回"), term(STAY, U("from", STAY), "人")], login("移動した会員だけ", s.people)] : [login("会員全体（同じ条件での比較用）", X.all)] };
       },
       "いいね！した人の割合": (name) => {
@@ -208,13 +209,14 @@
       h("div", { class: "overlap-head" }, h("p", { class: "drill-total" }, "利用者 ", link(h("strong", {}, num(total)), () => X.users()), "人"),
         h("p", {}, "みんまちDROP ", link(num(drop) + "人", () => X.site(DROP)), "（" + pct(drop, total) + "）"), h("p", {}, "埋め込みMAP ", link(num(map) + "人", () => X.site(MAP)), "（" + pct(map, total) + "）")),
       h("div", { class: "overlap" }, areas.map(([label, n, color, open]) => h("div", { class: "overlap-part is-pick", style: "flex-grow:" + n }, h("span", { class: "overlap-bar " + color }), h("span", { class: "overlap-label" }, label), h("strong", {}, num(n)), h("small", {}, "人 " + pct(n, total)), D.hit(open, label + " " + num(n) + "人")))),
+      X.HALVES.length ? h("p", { class: "fact" }, "埋め込みMAPの" + num(map) + "人は、" + md(all.from) + "からの人数です（", X.HALVES.map(([label, p], i) => [i ? "、" : "", label + " ", link(num(U("site", MAP, p)) + "人", () => X.site(MAP, p))]), "。両方の期間で使った人がいるため、足すと合計より多くなります）。") : null,
       h("p", { class: "fact" }, "埋め込みMAPからみんまちDROPへ移動した人は ", link(num(U("moved", "all")) + "人", () => X.moved()), " で、みんまちDROPの利用者の" + pct(U("moved", "all"), drop) + "です。"));
 
     const kinds = (list) => [["一般", list.filter((p) => !isHost(p)), "c-signup"], ["建物ホスト", list.filter(isHost), "c-stamp"]].map(([label, l, color]) => ({ label, n: l.length, color, open: () => X.people(label, l) }));
     const step = (label, list, base, baseText, goal, open) => ({ label, n: list.length, parts: kinds(list), rate: [baseText, list.length, base], goal: goalOf(goal), open: open || (() => X.people(label, list)) });
     const joined = X.joinedIn(all), posted = X.all.filter(has("投稿")), base = "みんまちDROPの利用者の", member = "利用アカウントの";
     const steps = [
-      { label: "みんまちDROPの利用者", n: drop, goal: goalOf("総アクセス数"), open: () => X.site(DROP), parts: [["新規", "is-new"], ["既存", "is-old"], ["判定できず", "is-unknown"]].map(([k, color]) => ({ label: k, color, n: U("site_visitor", DROP + "|" + k), open: () => X.visitor(k, all, DROP) })) },
+      { label: "みんまちDROPの利用者", n: drop, goal: goalOf("総アクセス数"), open: () => X.site(DROP), parts: D.VISITORS.map(([k, color]) => ({ label: k, color, n: U("site_visitor", DROP + "|" + k), open: () => X.visitor(k, all, DROP) })) },
       step("利用アカウント", X.all, drop, base), step("アカウント登録", joined, drop, base, "アカウント登録率"), step("投稿した人", posted, X.all.length, member, "投稿率"),
       step("特典に応募した人", applied, X.all.length, member, "アンケート回答率", () => X.survey("アンケート回答（特典応募）", applied))];
     put("steps", steps.map((s) => {
@@ -291,6 +293,8 @@
     const KINDS = { "閲覧": "回", "利用者": "人", "投稿": "件", "スタンプ": "件", "いいね！": "件" };
     const actAt = (type, d, hr) => X.actions.filter((a) => a.type === type && (!d || a.day === d) && (hr === undefined || Number(a.at.slice(11, 13)) === hr));
     let heat = "閲覧", heatSite = "合計";
+    const SPANS = [["全期間", all], ...X.HALVES].reverse(), HEAT_DAYS = SPANS.map(([label]) => label);   // 初めは、2つのサイトがそろう 10/19以降を見せる
+    let heatSpan = HEAT_DAYS[0];
     const heatValue = (d, hr) => (heat === "閲覧" || heat === "利用者" ? (hourly.get([d, hr, heatSite].join()) || {})[heat === "閲覧" ? "pv" : "users"] || 0 : actAt(heat, d, hr).length);
     function openHour(d, hr) {
       const at = (site) => hourly.get([d, hr, site].join()) || { users: 0, pv: 0 }, title = md(d) + "の" + hr + "時台";
@@ -300,21 +304,23 @@
     }
     function drawHeat() {
       const pageKind = heat === "閲覧" || heat === "利用者", unit = KINDS[heat], sites = ["合計", ...D.SITES.map((s) => s.key)];
-      if (!pageKind) heatSite = "合計";
+      if (!pageKind) { heatSite = "合計"; heatSpan = HEAT_DAYS[0]; }
+      const span = SPANS.find(([label]) => label === heatSpan)[1];
+      buttons("heat-spans", pageKind && HEAT_DAYS.length > 1 ? HEAT_DAYS : [], heatSpan, (k) => { heatSpan = k; drawHeat(); });
       buttons("heat-kinds", Object.keys(KINDS), heat, (k) => { heat = k; drawHeat(); });
       buttons("heat-sites", pageKind ? sites : [], heatSite, (k) => { heatSite = k; drawHeat(); });
-      const cells = all.days.flatMap((d) => clock.map((hr) => ({ d, hr, n: heatValue(d, hr) }))), max = Math.max(1, ...cells.map((c) => c.n)), top = cells.find((c) => c.n === max);
+      const cells = span.days.flatMap((d) => clock.map((hr) => ({ d, hr, n: heatValue(d, hr) }))), max = Math.max(1, ...cells.map((c) => c.n)), top = cells.find((c) => c.n === max);
       const dayTotal = (d) => (heat !== "利用者" ? sum(cells.filter((c) => c.d === d), (c) => c.n) : heatSite === "合計" ? U("all", "all", D.oneDay(d)) : U("site", heatSite, D.oneDay(d)));
       const week = (d) => "日月火水木金土"[new Date(d + "T00:00:00Z").getUTCDay()], main = D.mainDaysOf(meta);
       put("heat", h("div", { class: "heat-scroll" }, h("div", { class: "heat" },
         h("span", {}), clock.map((x) => h("span", { class: "heat-hour" }, x)), h("span", { class: "heat-sum" }, "1日"),
-        all.days.map((d) => [h("span", { class: "heat-day" + (main.includes(d) ? " is-main" : "") }, link(md(d) + "（" + week(d) + "）", () => X.day(d))),
+        span.days.map((d) => [h("span", { class: "heat-day" + (main.includes(d) ? " is-main" : "") }, link(md(d) + "（" + week(d) + "）", () => X.day(d))),
           cells.filter((c) => c.d === d).map((c) => h("button", { type: "button", class: "heat-cell" + (c.n / max > 0.55 ? " is-dark" : ""), tabindex: "-1", style: "--v:" + Math.round(Math.sqrt(c.n / max) * 100) + "%", title: md(d) + "（" + week(d) + "）" + c.hr + "時台：" + num(c.n) + unit, "aria-label": md(d) + " " + c.hr + "時台 " + num(c.n) + unit, onclick: () => openHour(d, c.hr) }, c === top ? num(c.n) : "")),
           h("span", { class: "heat-sum" }, num(dayTotal(d)))]),
         heat === "利用者" ? null : [h("span", { class: "heat-day" }, "合計"), clock.map((hr) => h("span", { class: "heat-foot" }, num(sum(cells.filter((c) => c.hr === hr), (c) => c.n)))), h("span", { class: "heat-sum" }, num(sum(cells, (c) => c.n)))])));
       const whole = sum(cells, (c) => c.n), inMain = sum(cells.filter((c) => main.includes(c.d)), (c) => c.n);
-      put("heat-fact", "最も多いのは、" + md(top.d) + "（" + week(top.d) + "）の" + top.hr + "時台で、" + num(top.n) + unit + "です。" + (heat === "利用者" ? "" : "開催日（" + main.map(md).join("・") + "）が、全体の" + pct(inMain, whole) + "を占めます。"));
-      put("heat-note", "色が濃いほど多い時間帯です（いちばん濃いマスだけ、数を書いています）。差が見えるように、色の濃さは数の平方根に合わせています。日付の太字は開催日です。" + (heat === "利用者" ? "利用者は、その1時間に使った人の数です。時間帯をまたいで使った人は、それぞれの時間帯に数えています。" : ""));
+      put("heat-fact", "最も多いのは、" + md(top.d) + "（" + week(top.d) + "）の" + top.hr + "時台で、" + num(top.n) + unit + "です。" + (heat === "利用者" || !inMain ? "" : "開催日（" + main.map(md).join("・") + "）が、この期間の" + pct(inMain, whole) + "を占めます。"));
+      put("heat-note", (heatSpan === HEAT_DAYS[0] ? "" : md(X.HALVES[0][1].to) + "までは、埋め込みMAPだけの記録です。") + "色が濃いほど多い時間帯です（いちばん濃いマスだけ、数を書いています）。差が見えるように、色の濃さは数の平方根に合わせています。日付の太字は開催日です。" + (heat === "利用者" ? "利用者は、その1時間に使った人の数です。時間帯をまたいで使った人は、それぞれの時間帯に数えています。" : ""));
     }
     drawHeat();
 
@@ -352,16 +358,16 @@
       X.links([["複数のエリアで押した人", crossed.length, "人", () => X.people("複数のエリアで押した人", crossed.map((s) => s.p), { color: "c-stamp" })], ["スタンプの間の移動", trips.length, "回", openTrips]]));
 
     // ---- 期間中の再訪 ----
-    const bits = (m) => m.toString(2).split("").reduce((n, x) => n + Number(x), 0);
-    const visitDays = (dim, key) => { const row = t("users").find((r) => r.dim === dim && r.key === key), out = [0, 0, 0, 0]; String(row.days).split(" ").forEach((x) => { const [m, n] = x.split(":").map(Number); out[Math.min(4, bits(m)) - 1] += n; }); return out; };
+    const cameOn = D.daysIn(meta);   // mask を、来た日の配列にする
+    const visitDays = (dim, key) => { const row = t("users").find((r) => r.dim === dim && r.key === key), out = [0, 0, 0, 0]; if (row) String(row.days).split(" ").forEach((x) => { const [m, n] = x.split(":").map(Number); out[Math.min(4, cameOn(m).length) - 1] += n; }); return out; };
     const DAYS = ["1日だけ", "2日", "3日", "4日以上"], again = (list) => sum(list.slice(1)), allDays = visitDays("all", "all");
     /** 使った日の数で分けた人の内訳。at：DAYS の何番目か。省くと「2日以上」 */
     function openAgain(at = null) {
       const name = (at === null ? "2日以上" : DAYS[at]) + "使った人", pick = (list) => (at === null ? again(list) : list[at]), hit = (days) => (at === null ? days >= 2 : Math.min(days, 4) === at + 1);
-      const groups = [["all", "all", "利用者"], ...D.SITES.map((s) => ["site", s.key, s.key]), ...["新規", "既存"].map((k) => ["visitor", k, "利用者：" + k]), ...users.keys("device").map((k) => ["device", k, k]), ["from", MOVED, MOVED], ["from", STAY, STAY]].map(([dim, key, label]) => ({ label, list: visitDays(dim, key) }));
+      const groups = [["all", "all", "利用者"], ...D.SITES.map((s) => ["site", s.key, s.key]), ...D.VISITORS.slice(0, 3).map(([k]) => ["visitor", k, "利用者：" + k]), ...users.keys("device").map((k) => ["device", k, k]), ["from", MOVED, MOVED], ["from", STAY, STAY]].map(([dim, key, label]) => ({ label, list: visitDays(dim, key) }));
       const gaps = new Map(), perDay = new Map();
       String(t("users").find((r) => r.dim === "all").days).split(" ").forEach((x) => {
-        const [m, n] = x.split(":").map(Number), on = all.days.filter((_, i) => m & (1 << i));
+        const [m, n] = x.split(":").map(Number), on = cameOn(m);
         if (!hit(on.length)) return;
         on.forEach((d) => perDay.set(d, (perDay.get(d) || 0) + n));
         if (on.length < 2) return;

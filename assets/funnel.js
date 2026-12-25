@@ -29,7 +29,7 @@
       s, kind, lead: !i, list: X.all.filter((p) => s.test(p) && test(p)), signups: X.all.filter((p) => isNew(p) && test(p)).length,
     })));
     // 利用者の新規・既存は、端末の初回アクセスで分ける（会員の登録日とは別）。分けられない人は、表の下に書く
-    const UNKNOWN = "判定できず";
+    const [NEW, EARLY, OLD, UNKNOWN] = D.VISITORS.map(([key]) => key), GROUPS = { "新規": [NEW, EARLY], "既存": [OLD] };
     const visitors = (site) => (w) => users.count(site ? "site_visitor" : "visitor", (site ? site + "|" : "") + w, X.everyDay);
     const USERS = [
       { users: "利用者（人）", n: users.count("all", "all", X.everyDay), open: () => X.users(), of: visitors(""), openOf: (w) => X.visitor(w), lead: true },
@@ -39,8 +39,10 @@
     /** 利用者の行のマス。両方を利用は、足し引きで求めた数なので、新規・既存の内訳は開けない。 */
     const userCell = (r, column) => {
       if (column === "合計") return link(r.n, r.open);
-      const n = r.of(column);
-      return r.openOf ? link(n, () => r.openOf(column)) : num(n);
+      const parts = GROUPS[column].map((w) => ({ n: r.of(w), when: D.VISITORS.find((v) => v[0] === w)[2], go: r.openOf && (() => r.openOf(w)) }));
+      const value = (x) => (x.go ? link(x.n, x.go) : num(x.n));
+      if (parts.length === 1) return value(parts[0]);
+      return [num(sum(parts, (x) => x.n)), parts.map((x) => h("small", { class: "cell-rate" }, x.when + " ", value(x)))];
     };
     /** 1つのマス。割合は、登録者と比べられる「合計」と「新規」の列にだけ出す（投稿の1人あたりは全部の列）。 */
     const cell = (r, column, test) => {

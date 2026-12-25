@@ -32,6 +32,6 @@
       put("age", D.bars(group("age", (a, b) => (parseInt(a.label, 10) || 999) - (parseInt(b.label, 10) || 999)), "c-signup", "人"));
     }
 
-    D.periodFilter(document.getElementById("filter"), meta, (p) => { period = p; render(); });
+    D.periodFilter(document.getElementById("filter"), meta, (p) => { period = p; render(); }, true);
   });
 })();

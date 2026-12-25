@@ -1,5 +1,6 @@
 /**
  * 押せる数字・棒・表の行をすべて押し、開いたパネルの数字が、押した数字と同じかを確かめる。パネルの中の2段目も同じように調べる。
+ * 期間を選べるページは、全期間のほかに、みんまちDROPが始まる前（10/18まで）と後（10/19以降）でも調べる。
  *
  *   npm run drill              全ページ（1〜2分）
  *   NAMES=kpi npm run drill    一部のページだけ
@@ -31,7 +32,7 @@ async function pressAll() {
   const name = (el) => (el.getAttribute("aria-label") || el.textContent).slice(0, 40);
 
   const inside = ".hit, .drill-link:not(:disabled), tr.is-pick, .seg button";
-  for (const el of document.querySelectorAll("main .hit, main tr.is-pick, main td .link, main .compare-open")) {
+  for (const el of document.querySelectorAll("main .hit, main .metric-parts .link, main tr.is-pick, main td .link, main .compare-open")) {
     const want = numberOf(el);
     el.click();
     if (!dialog() || !dialog().open) { bad.push("開かない：" + name(el)); continue; }
@@ -60,11 +61,17 @@ async function pressAll() {
   const server = await startServer(), browser = await openBrowser();
   try {
     const context = await signedIn(browser, { viewport: { width: 1280, height: 900 } });
-    await Promise.all(pageNames().map(async (name) => {
+    const halves = (page) => page.locator("#filter .btn", { hasText: /^\d+\/\d+(まで|以降)$/ });
+    /** span：期間のボタンの名前。省くと全期間。 */
+    async function check(name, span = "") {
       const { page, errors } = await openPage(context, server.base + name + ".html");
+      const rest = span ? [] : (await halves(page).allTextContents()).map((s) => check(name, s));
+      if (span) await halves(page).filter({ hasText: span }).click();
       const r = await page.evaluate(pressAll);
-      report(!errors.length && !r.bad.length, name, `1段目 ${r.first}か所、2段目 ${r.second}か所、不具合 ${r.bad.length}件` + [...new Set(errors), ...r.bad.slice(0, 20)].map((x) => "\n   " + x).join(""));
-    }));
+      report(!errors.length && !r.bad.length, name + (span ? "（" + span + "）" : ""), `1段目 ${r.first}か所、2段目 ${r.second}か所、不具合 ${r.bad.length}件` + [...new Set(errors), ...r.bad.slice(0, 20)].map((x) => "\n   " + x).join(""));
+      await Promise.all(rest);
+    }
+    await Promise.all(pageNames().map((name) => check(name)));
   } finally {
     await browser.close();
     server.close();
