@@ -17,7 +17,7 @@
 - dash_kpi.csv・dash_tableau.csv・dash_notes.csv は手書きの表で、ここでは作らない（上書きもしない）。
 - list_*.csv は、画面の人数や閲覧数を Excel のフィルターで確かめるための明細。画面では読まない。
 - 出力には user_id・account_id・端末ID・メールアドレスを入れない（最後に検査し、あれば止める）。
-- ニックネームは、投稿一覧（dash_posts.csv）の account 列と、会員の一覧（dash_people.csv）の name 列にだけ入れる。
+- ニックネームは、投稿の一覧（dash_posts.csv、dash_past_hosts.csv）の account 列と、会員の一覧（dash_people.csv）の name 列にだけ入れる。
   会員は連番 p で表し、ほかの表とは p でつなぐ（元のIDには戻せない）。
 - このリポジトリは公開されるので、集計結果の数字や元データをこのファイルに書かない。
 
