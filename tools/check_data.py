@@ -23,6 +23,8 @@ DUPLICATE = "集計対象外（重複）"
 
 folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".memo/03_表示用データ"
 matched, wrong = Counter(), []
+if not (folder / "dash_meta.csv").exists():
+    raise SystemExit(f"表示用CSVがありません：{folder}\nリポジトリには入っていないので、前任者から受け取って置いてください（docs/handover.md の「受け取るもの」）")
 
 
 def same(group, what, got, want):

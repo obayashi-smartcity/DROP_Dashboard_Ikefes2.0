@@ -115,4 +115,9 @@ function report(ok, name, detail = "") {
   if (!ok) process.exitCode = 1;
 }
 
+if (!fs.existsSync(path.join(CSV_DIR, "dash_meta.csv"))) {
+  console.error(`表示用CSVがありません：${CSV_DIR}\nリポジトリには入っていないので、前任者から受け取って置いてください（docs/handover.md の「受け取るもの」）`);
+  process.exit(1);
+}
+
 module.exports = { CSV_DIR, PASSWORD, file, loadGas, startServer, pageNames, openBrowser, openPage, signedIn, report };
