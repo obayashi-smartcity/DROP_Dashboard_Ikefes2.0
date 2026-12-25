@@ -319,9 +319,24 @@ def check_kpi():
             same("KPIの選択肢がアンケートにある", r["arg"], r["arg"] in options, True)
 
 
+def check_handwritten():
+    """手書きの表（dash_tableau.csv、dash_notes.csv）の数字が、いまの CSV と合うか。どの表も、列の数がそろっているか。"""
+    for f in sorted(folder.glob("dash_*.csv")):
+        with open(f, encoding="utf-8-sig", newline="") as fh:
+            width = {len(r) for r in csv.reader(fh) if r}
+        same("列の数がそろっている（文の中の半角カンマなど）", f.name, len(width), 1)
+    table = {r["item"]: r["dashboard"] for r in load("dash_tableau")}
+    for item, n in {"利用者": users("all", "all", DROP_DAYS), "ページ全体の閲覧数": views("all", "all", DROP_DAYS), "いいね！": meta["likes"], "投稿": meta["posts"], "スタンプ": meta["stamps"], "期間中の新規会員": meta["signup"]}.items():
+        same("Tableauの表の「この画面」", item, table.get(item), str(n))
+    listed = {r["label"]: int(r["count"]) for r in load("dash_listed")}
+    lead, everyone = {r["key"]: r["text"] for r in load("dash_notes")}["compare_lead"], sum(listed.values())
+    for word, n in ((r"対面参加者は(\d+)人", everyone), (r"約(\d+)ポイント", round(100 / everyone)), (r"のうち(\d+)人はPC", next((n for k, n in listed.items() if k.startswith("PCだけ")), None))):
+        same("対面参加者の注記の人数", word, [int(x) for x in re.findall(word, lead)], [n])
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    for check in (check_periods, check_lists, check_other_views, check_members, check_past_posts, check_compare, check_kpi):
+    for check in (check_periods, check_lists, check_other_views, check_members, check_past_posts, check_compare, check_kpi, check_handwritten):
         check()
     for group, n in matched.items():
         print(f"OK\t{n}\t{group}")

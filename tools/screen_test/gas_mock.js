@@ -65,14 +65,20 @@ function loadGas(extra = []) {
 
 /** 画面のファイルと /api を返すサーバーを起動し、{ base, close } を返す。 */
 async function startServer() {
-  const { post } = loadGas();
+  const { post } = loadGas(), answers = new Map();   // answers：成功した応答。ページを開くたびに全部の CSV を読み直さないよう、使い回す
+  const answer = (body) => {
+    if (answers.has(body)) return answers.get(body);
+    const res = post(body), text = JSON.stringify(res);
+    if (res.ok) answers.set(body, text);
+    return text;
+  };
   const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
   const server = http.createServer((req, res) => {
     const name = decodeURIComponent(req.url.split("?")[0]);
     if (name === "/api") {
       let body = "";
       req.on("data", (d) => { body += d; });
-      req.on("end", () => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(post(body))); });
+      req.on("end", () => { res.setHeader("content-type", "application/json"); res.end(answer(body)); });
       return;
     }
     const target = path.join(ROOT, name === "/" ? "index.html" : name);
@@ -120,4 +126,4 @@ if (!fs.existsSync(path.join(CSV_DIR, "dash_meta.csv"))) {
   process.exit(1);
 }
 
-module.exports = { CSV_DIR, PASSWORD, file, loadGas, startServer, pageNames, openBrowser, openPage, signedIn, report };
+module.exports = { CSV_DIR, PASSWORD, parseCsv, file, loadGas, startServer, pageNames, openBrowser, openPage, signedIn, report };
