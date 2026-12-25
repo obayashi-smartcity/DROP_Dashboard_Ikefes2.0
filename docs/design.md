@@ -61,7 +61,7 @@
 | `login.html` | ログイン |
 | `index.html` | Summary |
 | `kpi.html` | KPI（目標の達成状況と、その背景を1ページで見る） |
-| `funnel.html` | Summary詳細（新規・既存と建物ホストの内訳、特典への応募） |
+| `funnel.html` | Summary詳細（新規・既存と建物ホストの内訳、埋め込みMAPの利用者の使い始め方、特典への応募） |
 | `usage.html` | ページ利用 |
 | `inflow.html` | 流入分析 |
 | `signup.html` | アカウント登録 |

@@ -89,7 +89,7 @@ npm run drill      # 押した数字と、開いた先の数字が同じか（�
 - 環境変数：`CSV_DIR`（CSV のフォルダー）、`NAMES=kpi,usage`（ページを絞る）、`BROWSER=msedge`、`SHOTS=<フォルダー>`（画面の画像を保存。git の対象外の場所にする）。
 - PowerShell では `$env:NAMES = "kpi"; npm run drill` のように書く。
 
-**既知の不一致**：`npm run drill` は、いまの画面の「ページ利用」で NG が20件出る（[handover.md](handover.md#既知の不具合)）。それ以外が出たら、新しい不具合。
+どちらも、NG 0件が正しい状態。NG が出たら、[handover.md](handover.md#既知の不具合) にあるものかを確かめる。
 
 ## 公開する
 

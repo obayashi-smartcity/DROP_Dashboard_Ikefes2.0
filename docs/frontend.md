@@ -98,6 +98,7 @@ HTML の `<main>` には、`<section class="filter" id="filter" aria-label="期�
 | `D.metric({label, value, unit, sub, target, color, mark, pick})` | 数字のタイル。`target` を渡すと達成率の棒が付く（棒の色の `color` も渡す） |
 | `D.columns({days, value, unit, color, series, stacked, mainDays, small, pick})` | 日別の縦棒。`series` で2本並べ、`stacked` で積み上げ |
 | `D.bars(items, color, unit, full)` | 横棒。`items` は `{label, value, text, note, color, pick}`。並び順は呼ぶ側で決める |
+| `D.barsTop(items, 数, color, unit, 単位の言葉)` | 横棒の先頭だけを出し、残りは「すべて表示」で出す。**上位だけで終わらせず、これで全件を見られるようにする** |
 | `D.pairs(items, unit)` | 2〜3本1組の横棒 |
 | `D.donut({label, value, total, color})` / `D.shares(items, unit)` | 割合のドーナツ／内訳のドーナツ |
 | `D.table(列, 行, 上限, pick)` | 表。上限を超えた分は、ボタンで全部出す |
@@ -114,12 +115,13 @@ HTML の `<main>` には、`<section class="filter" id="filter" aria-label="期�
 | `X.people(見出し, 会員の配列, {color, notes, extra})` | 人の一覧。属性ごとの内訳と「CSVで保存」が付く |
 | `X.acts(見出し, 種類, 記録の配列)` | 投稿・スタンプ・いいね！の一覧 |
 | `X.users(p)`、`X.site(サイト, p)`、`X.both(p)`、`X.only(サイト, p)`、`X.visitor(区分, p, サイト)` | 利用者の内訳 |
-| `X.func(機能, p)`、`X.device(端末, p, サイト)`、`X.spot(名前, p, dim, 回数か)`、`X.pages(p)` | 機能・端末・スポット |
+| `X.func(機能, p)`、`X.device(端末, p, サイト)`、`X.spot(名前, p, dim, 回数か, 地図の開き方)`、`X.pages(p)` | 機能・端末・スポット |
 | `X.moved(p)`、`X.clicks(リンク先, p)`、`X.inflow(p, 条件)` | 移動・クリック・流入 |
+| `X.startBars(p)` | 埋め込みMAPの利用者の使い始め方の棒（パネルではなく、部品を返す） |
 | `X.survey(見出し, 人の配列)`、`X.listed(見出し, 区分)`、`X.post(投稿)` | アンケート・対面参加者・投稿 |
 | `X.push(見出し, …中身)` と `X.total`、`X.block`、`X.note`、`X.links`、`X.csvButton` | 自分でパネルを組み立てる |
 
-よく使うデータ：`X.all`（会員の配列。`p.acts["投稿"]` などで、その人の記録）、`X.actions`、`X.posts`、`X.everyDay`（全期間）、`X.actsIn(種類, p)`、`X.joinedIn(p)`、`X.applied(会員)`、`X.experienced(会員)`。
+よく使うデータ：`X.all`（会員の配列。`p.acts["投稿"]` などで、その人の記録）、`X.actions`、`X.posts`、`X.everyDay`（全期間）、`X.actsIn(種類, p)`、`X.joinedIn(p)`、`X.isWhole(p)`（全期間か。登録日のない人は、全期間のときだけ数える）、`X.applied(会員)`、`X.experienced(会員)`。
 
 **決まり**
 
@@ -147,7 +149,7 @@ HTML の `<main>` には、`<section class="filter" id="filter" aria-label="期�
 
 - 見る人の言葉で書く。`dim`、`page_view`、列名、システムの名前は画面に出さない。
 - 注記には、何を数えたか、何を除いたかを短く書く。たとえ話はしない。
-- 「誤り」「不明」だけで終わらせず、なぜそうなるかを書く（例：「登録日不明は、データベースに直接追加した建物ホストのアカウントです」）。
+- 「誤り」「不明」だけで終わらせず、なぜそうなるかを書く（例：「データベースに直接追加した建物ホストは登録日がないため、日別には入れていません」）。
 - 0人・0件のときも表示が崩れないようにし、分母が0の割合は「—」にする。
 
 ## KPIページに指標を増やす
