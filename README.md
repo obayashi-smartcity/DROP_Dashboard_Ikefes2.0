@@ -46,6 +46,7 @@ py -3.12 tools/build_data.py "<元データのフォルダー>" "<出力フォ�
 - KPIページの指標や目標値を変えるときは、`dash_kpi.csv` を直します（列の意味は [docs/data-dictionary.md](docs/data-dictionary.md#dash_kpicsv)）。
 - `dash_*.csv` の合わせて27個を Drive のフォルダーに置くと、約1分で画面に反映されます。
 - 作ったあとは `py -3.12 tools/check_data.py "<出力フォルダー>"` で検算します。不一致があれば、公開しません。
+- 画面の構成や指標を変えたときは、画面に出た数字の検算（`tools/screen_test` の `npm run cross`）も行います（[docs/operations.md](docs/operations.md#検算)）。
 - 出力先は、git の対象外の場所に作った、新しいフォルダーにしてください。いまの CSV（`.memo/03_表示用データ`）と見比べてから入れ替えます。順番は [docs/operations.md](docs/operations.md) にあります。
 
 ## 画面を手元で確認する（push の前）

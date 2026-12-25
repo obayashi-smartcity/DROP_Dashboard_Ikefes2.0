@@ -50,7 +50,7 @@ tools/check_data.py          表示用CSVの検算
 tools/check_accounts.py      元データを取り直したときの、アカウント移行の確認
 tools/check_public.py        公開するファイルに、ID や個人データが混ざっていないかの検査
 tools/serve_local.py         手元で画面を見るサーバー
-tools/screen_test/           画面のテスト（表示、押した数字と開いた先の一致）
+tools/screen_test/           画面のテスト（表示、押した数字と開いた先の一致、ページ間の検算）
 docs/                        設計、辞書、数え方、手順、引き継ぎ
 .memo/                       社内用の資料・元データ・表示用CSV（git の対象外。別に受け取る）
 ```
@@ -63,7 +63,7 @@ docs/                        設計、辞書、数え方、手順、引き継ぎ
 py -3.12 tools/serve_local.py                                       # 画面を手元で見る（http://localhost:8000/）
 py -3.12 tools/check_data.py                                        # 表示用CSVの検算
 py -3.12 tools/check_public.py --data ".memo/03_表示用データ"          # 公開前の検査
-cd tools/screen_test && npm install && npm run pages && npm run drill   # 画面のテスト
+cd tools/screen_test && npm install && npm run pages && npm run drill && npm run cross   # 画面のテスト（cross はページ間の検算）
 ```
 
 Python は標準ライブラリだけを使う。画面のビルドはない。
@@ -73,6 +73,8 @@ Python は標準ライブラリだけを使う。画面のビルドはない。
 - **数字は CSV から出す**。HTML・JS・ドキュメントに、集計結果の数字を書かない。
 - **画面の数字は、どれも CSV をフィルターで絞り込んで再現できる**ようにする。できない数字を足すときは、明細（`list_*.csv`）も足す（いま明細がないものは、[docs/metrics.md](docs/metrics.md) の「明細がない人数」）。
 - **押した数字と、開いた先の数字を同じにする**。
+- **同じ意味の数字は、どのページでも同じにする**。範囲や分母が違って一致しない数字は、違いを画面の注記に書く。
+- **ページの構成を変えたら、同じ作業の中で検算する**。ページ・節・指標・計算・見出し・注記を足す、変える、消すときは、どれも当てはまる。`check_data.py` と、画面のテスト3つ（`pages`、`drill`、`cross`）を NG 0件にし、比べた件数と結果を依頼者に伝える。新しい数字は、`tools/screen_test/cross.js` に比較を足す（[docs/operations.md](docs/operations.md) の「検算」）。
 - **人数は足さない**。期間の人数は `D.userCounter` で数える。
 - **数える期間は、サイトで違う**。埋め込みMAPは 9/25 から、みんまちDROPと会員の数字は 10/19 から（どちらも 10/31 まで。[docs/metrics.md](docs/metrics.md) の「数える期間」）。
 - サイトは、みんまちDROP、埋め込みMAPの順に並べる。名前と色は `D.SITES` などの定数を使う。

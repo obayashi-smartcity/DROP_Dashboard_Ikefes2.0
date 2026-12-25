@@ -32,7 +32,7 @@
 1. **HTML**：`stamps.html` を写し、`<title>`、最後の `<script>`、`<main>` の中を変える。`<body class="is-pending">` と `<main class="page">` は変えない。
 2. **メニュー**：`assets/api.js` の `PAGES` に1行足す（`file`、`label`、`icon`＝24×24 の SVG の `path` の `d`）。見出し（h1）とタブの名前も、ここの `label` から付く。
 3. **JS**：下の形で書く。
-4. **確認**：`tools/screen_test` は `PAGES` を読むので、新しいページも自動で調べる対象になる。
+4. **確認**：`tools/screen_test` は `PAGES` を読むので、新しいページも自動で調べる対象になる。`cross.js` には、新しい数字の比較を足す（足すまで `npm run cross` が NG になる。[operations.md](operations.md#検算)）。
 5. **資料**：[design.md](design.md) の画面の一覧と、[metrics.md](metrics.md) の参照元を足す。
 
 ```js
@@ -152,6 +152,7 @@ HTML の `<main>` には、`<section class="filter" id="filter" aria-label="期�
 
 - 見る人の言葉で書く。`dim`、`page_view`、列名、システムの名前は画面に出さない。
 - 注記には、何を数えたか、何を除いたかを短く書く。たとえ話はしない。
+- ほかのページに、名前が近くて一致しない数字があるときは、何が違うかを注記に書く（[metrics.md](metrics.md#似ているが一致しない数字)）。
 - 「誤り」「不明」だけで終わらせず、なぜそうなるかを書く（例：「データベースに直接追加した建物ホストは登録日がないため、日別には入れていません」）。
 - 0人・0件のときも表示が崩れないようにし、分母が0の割合は「—」にする。
 
@@ -162,7 +163,7 @@ HTML の `<main>` には、`<section class="filter" id="filter" aria-label="期�
 - 計算の種類を増やすとき：`assets/kpi.js` の `CALCS` に足す。`{num, den, percent, digits, ways, more}` を返す関数で、`num` と `den` は `term(名前, 数, 単位, 押したときの動き)`。
 - 対象者を増やすとき：`SEGMENTS`（人）か `POSTS`（投稿）に足す。
 - 節を増やすとき：`kpi.html` に `<section>` を足す。上の目次は、見出しから自動で作られる。
-- 報告書の目標値・実績値・文章は、コードに書かない（公開されるため）。`config.js` の `targets` は Summary の目標で、公開済みの 1.0 と同じ値。
+- 報告書の目標値・実績値・文章は、コードに書かない（公開されるため）。`config.js` の `targets` は Summary の目標で、公開済みの 1.0 と同じ値。`access`（利用者）は、9/25 からの利用者の合計と比べる。
 
 ## 気をつけること
 

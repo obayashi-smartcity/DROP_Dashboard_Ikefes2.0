@@ -326,7 +326,7 @@ dash_users.(dim, key) ─── dash_pv.(dim, key)                （同じ項�
 | `image` / `thumb` | 写真／縮小した写真の URL | `image_file_path`／`image_file_path_thumbnail` |
 | `lat` / `lng` | 位置 | `latitude`／`longitude` |
 | `likes` | いいね！の数 | `mart_inspiration` の、イケフェスの分。運営が付けた分を除く |
-| `pv` | 投稿の詳細ページの閲覧数 | `mart_ga.artwork_id_extracted_from_page_location` で数える。運営を除く。日付では絞らないので、`mart_ga` を期間中だけで取り出しておく |
+| `pv` | その投稿が開かれた回数 | `mart_ga.artwork_id_extracted_from_page_location` で数える。運営を除く。投稿の詳細ページのほか、マイページや中之島版の URL から開いた分も入る。10/18 までの分は、読み込むときに除いている |
 
 ### dash_past_hosts.csv
 
@@ -338,7 +338,7 @@ dash_users.(dim, key) ─── dash_pv.(dim, key)                （同じ項�
 | 列 | 意味 |
 |---|---|
 | `no`, `at`, `account`, `spot`, `text`, `image`, `thumb` | `dash_posts` と同じ形。番号は別 |
-| `pv_2025` / `pv_2026` | その年の期間の、閲覧数。昨年は昨年用の GA の CSV、今年は `mart_ga` から |
+| `pv_2025` / `pv_2026` | その年の期間の、閲覧数（`dash_posts.pv` と同じ数え方）。昨年は昨年用の GA の CSV、今年は `mart_ga` から |
 | `viewers_2025` / `viewers_2026` | 見た端末の数。**投稿をまたいで足せない** |
 | `likes_2025` / `likes_2026` | その年の期間に付いたいいね！の数 |
 | `likers_2025` / `likers_2026` | いいね！した人の数。投稿をまたいで足せない |
@@ -465,7 +465,7 @@ KPIページの指標・目標値・手で入れる人数。1行＝1つの指標
 
 ### dash_tableau.csv
 
-Tableau との数字の違い。`item`（項目）、`dashboard`（この画面の値）、`tableau`（Tableau の値）、`reason`（違いの理由）。
+Tableau との数字の違い。`item`（項目）、`dashboard`（この画面の値）、`tableau`（Tableau の値）、`reason`（違いの理由）。どちらも 10/19〜10/31 の値。`dashboard` と、理由の文の差の数は、検算（`check_data.py`、`npm run cross`）で確かめている。
 
 ### dash_notes.csv
 

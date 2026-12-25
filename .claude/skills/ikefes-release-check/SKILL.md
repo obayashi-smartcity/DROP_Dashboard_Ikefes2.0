@@ -25,8 +25,10 @@ description: イケフェスのダッシュボードをコミット・PR・公�
 ```sh
 py -3.12 tools/check_public.py --data ".memo/03_表示用データ"
 py -3.12 tools/check_data.py
-cd tools/screen_test && npm run pages && npm run drill
+cd tools/screen_test && npm run pages && npm run drill && npm run cross
 ```
+
+画面のファイルを変えたときは、上のどれも省かない。`npm run cross` は、ページ間の検算（`docs/operations.md` の「検算」）。
 
 `check_public.py` が見つけられるのは、形の決まったものだけ。**差分の文章を読んで**、次がないかを確かめる。
 

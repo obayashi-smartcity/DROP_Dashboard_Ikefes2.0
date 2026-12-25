@@ -15,7 +15,7 @@ description: イケフェスのダッシュボードの元データや表示用C
 4. **検算する**：`py -3.12 tools/check_data.py "<一時フォルダー>"`。不一致0件になるまで進まない。
 5. **前の CSV と比べる**：`dash_meta.csv` と、変わった表。変わった数字は、理由を説明できるまで調べる。説明できない差を「誤差」としない。
 6. **手書きの表を読み直す**：文章の中の数字が、新しいデータと合うか。
-7. **画面で確かめる**：`CSV_DIR` に一時フォルダーを指定して、`tools/screen_test` の `npm run pages` と `npm run drill`。
+7. **画面で確かめる**：`CSV_DIR` に一時フォルダーを指定して、`tools/screen_test` の `npm run pages`、`npm run drill`、`npm run cross`（ページ間の検算）。
 8. 依頼者に、変わった数字と理由、Drive に置くファイルの一覧を伝える。Drive への配置は、頼まれた範囲で行う。
 
 ## 列や表を増やすとき
@@ -24,7 +24,7 @@ description: イケフェスのダッシュボードの元データや表示用C
 2. `build()` の中で `write("名前", 見出し, 行)` を足す。`user_id`・`account_id`・端末ID・作品ID を出力に入れない。作品ID のほかは、最後の `verify()` が見つけて止める。作品ID は検査していないので、自分で確かめる。
 3. 人数の列を足すときは、重複の端末と運営をどう扱うかを決め、`docs/metrics.md` の表に足す。
 4. サイトで期間が違う（埋め込みMAPは 9/25 から、みんまちDROPは 10/19 から）。足す数字がどちらの期間かを決める（`docs/metrics.md` の「数える期間」）。期間で絞り込む人数は、日別の人数ではなく `dash_users.csv` の `dim` を増やす（`seen(dim, key, r)` と `pv[...]`）。`write_devices()` にも同じ項目を足し、明細から再現できるようにする。
-5. `tools/check_data.py` に、足し引きの確認を足す。
+5. `tools/check_data.py` に、足し引きの確認を足す。画面にも出すなら、`tools/screen_test/cross.js` に、明細から数えた値との比較を足す。
 6. `docs/data-dictionary.md`・`docs/metrics.md` と、Drive の2つのスプレッドシートを直す（`docs/operations.md` の「数字を変えたときに直すもの」）。
 7. いま公開中の画面が、新しい CSV でも動くかを確かめる。列を消す・意味を変えるときは特に。
 

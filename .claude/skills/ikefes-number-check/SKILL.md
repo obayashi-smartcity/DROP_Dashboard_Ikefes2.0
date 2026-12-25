@@ -25,7 +25,7 @@ description: イケフェスのダッシュボードの数字の意味や食い�
    | 分母 | 登録率は、みんまちDROPの利用者 |
 
 4. **差の中身を、明細から数える**。`list_devices.csv`、`list_views.csv`、`dash_people.csv` を絞り込み、差がちょうど説明できるところまで行う。一部だけ説明できたときは、残りを隠さずに書く。
-5. 画面と CSV が違うときは、`py -3.12 tools/check_data.py` と、`npm run drill` で不具合かどうかを切り分ける。
+5. 画面と CSV が違うときは、`py -3.12 tools/check_data.py` 、`npm run drill`、`npm run cross` で不具合かどうかを切り分ける。ページの間で違うときは、`docs/metrics.md` の「似ているが、一致しない数字」にあるかを先に見る。なければ、`cross.js` に比較を足して、次からは自動で見つかるようにする。
 
 `list_views.csv` は大きいので、Python で1行ずつ読む。人数は「人数に数える」が「はい」の行だけ、閲覧数はすべての行を数える。
 
