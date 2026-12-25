@@ -151,6 +151,13 @@
         hit(x.pick, x.label + " " + num(x.value) + unit))));
   }
 
+  /** 横棒の一覧の先頭だけを出し、残りは「すべて表示」で出す。items は bars と同じ。 */
+  function barsTop(items, limit, color, unit, word = "件") {
+    const box = h("div", {}, bars(items.slice(0, limit), color, unit));
+    if (items.length > limit) box.append(h("button", { type: "button", class: "btn btn-more", onclick: () => box.replaceChildren(bars(items, color, unit)) }, "すべて表示（" + num(items.length) + word + "）"));
+    return box;
+  }
+
   /** 輪の図。parts = [[色のクラス, 割合]] を、上から時計回りにつなぐ。すき間は gap（輪の長さに対する割合）。 */
   function ring(parts, gap = 0) {
     const length = 2 * Math.PI * 40;
@@ -201,5 +208,5 @@
   const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes.flat());
   const mainDaysOf = (meta) => String(meta.event_days).split("|");
 
-  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, pairs, legend, bars, MAP, DROP, SITES, MAP_FUNCS, bothOf, donut, shares, table, put, mainDaysOf });
+  Object.assign(D, { num, pct, sum, daysOf, md, periodFilter, userCounter, oneDay, pvCounter, photo, hit, metric, columns, pairs, legend, bars, barsTop, MAP, DROP, SITES, MAP_FUNCS, bothOf, donut, shares, table, put, mainDaysOf });
 })();

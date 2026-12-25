@@ -229,17 +229,17 @@
     // ---- ページの閲覧 ----
     /** 投稿一覧・投稿の詳細 */
     function openDrops(k) {
-      X.push(k, X.total(V("drops_page", k), "回", num(U("drops_page", k)) + "人"), X.links([["投稿のページ全体（DROPS閲覧）", V("func", "DROPS閲覧"), "回", () => X.func("DROPS閲覧")]]),
-        X.block("日別（回）", D.columns({ days: all.days, mainDays: D.mainDaysOf(meta), unit: "回", color: "c-site", small: true, value: (d) => V("drops_page", k, D.oneDay(d)) })), X.daily("drops_page", k, all, "c-site"));
+      X.push(k, X.total(U("drops_page", k), "人", "閲覧 " + num(V("drops_page", k)) + "回"), X.links([["投稿のページ全体（DROPS閲覧）", U("func", "DROPS閲覧"), "人", () => X.func("DROPS閲覧")]]),
+        X.daily("drops_page", k, all, "c-site"), X.block("日別（回）", D.columns({ days: all.days, mainDays: D.mainDaysOf(meta), unit: "回", color: "c-site", small: true, value: (d) => V("drops_page", k, D.oneDay(d)) })));
     }
-    const pages = [...users.keys("func").filter((f) => !D.MAP_FUNCS.includes(f) && f !== "DROPS閲覧").map((f) => ({ label: f, value: V("func", f), text: num(U("func", f)) + "人", pick: () => X.func(f) })),
-      ...users.keys("drops_page").map((k) => ({ label: k, value: V("drops_page", k), text: num(U("drops_page", k)) + "人", pick: () => openDrops(k) }))].sort((a, b) => b.value - a.value);
+    const pages = [...users.keys("func").filter((f) => !D.MAP_FUNCS.includes(f) && f !== "DROPS閲覧").map((f) => ({ label: f, value: U("func", f), text: num(V("func", f)) + "回", pick: () => X.func(f) })),
+      ...users.keys("drops_page").map((k) => ({ label: k, value: U("drops_page", k), text: num(V("drops_page", k)) + "回", pick: () => openDrops(k) }))].sort((a, b) => b.value - a.value);
     const spotNames = t("spots").map((r) => ({ spot: String(r.spot), area: r.area }));
     const spotRows = spotNames.map((s) => ({ ...s, page: V("spot_page", s.spot), map: V("spot_map", s.spot), pin: V("pin_spot", s.spot) }));
     const TOP = 7;
-    const viewSide = (site, title, list) => h("div", {}, h("h3", { class: "side-title" }, h("i", { class: "mark " + D.SITES.find((s) => s.key === site).color }), site, h("strong", {}, link(num(V("site", site)), () => X.site(site))), h("small", {}, "回")), h("p", { class: "note" }, title), D.bars(list.slice(0, TOP), D.SITES.find((s) => s.key === site).color, "回"));
-    put("views", viewSide(DROP, "ページの種類（上位" + TOP + "）", pages),
-      viewSide(MAP, "開かれたスポット（上位" + TOP + "）", [...spotRows].sort((a, b) => b.map - a.map).map((s) => ({ label: s.spot, value: s.map, text: "ピン " + num(s.pin) + "回", pick: () => X.spot(s.spot, all, "spot_map", true) }))));
+    const viewSide = (site, title, list) => h("div", {}, h("h3", { class: "side-title" }, h("i", { class: "mark " + D.SITES.find((s) => s.key === site).color }), site, h("strong", {}, link(num(U("site", site)), () => X.site(site))), h("small", {}, "人　閲覧 " + num(V("site", site)) + "回")), h("p", { class: "note" }, title), D.barsTop(list, TOP, D.SITES.find((s) => s.key === site).color, "人"));
+    put("views", viewSide(DROP, "ページの種類ごとの利用者", pages),
+      viewSide(MAP, "リンクで開かれたスポットごとの利用者", spotRows.map((s) => ({ label: s.spot, value: U("spot_map", s.spot), text: num(s.map) + "回、ピン " + num(s.pin) + "回", pick: () => X.spot(s.spot, all, "spot_map") })).filter((x) => x.value).sort((a, b) => b.value - a.value)));
     /** スポットの一覧。閲覧の少ない順に並べ、見られていないスポットを先頭に出す。 */
     function openSpots(title, list) {
       const sorted = [...list].sort((a, b) => a.page + a.map - b.page - b.map);
@@ -319,13 +319,11 @@
     drawHeat();
 
     // ---- 流入元ごとの利用と登録 ----
-    const media = [...t("inflow").filter((r) => r.category !== "集計対象外（重複）").reduce((m, r) => { const k = r.category + "\t" + r.source; return m.set(k, (m.get(k) || 0) + r.users); }, new Map())]
-      .map(([k, n]) => { const [category, source] = k.split("\t"), who = X.all.filter((p) => p.inflow === category && String(p.source) === source); return { category, source, n, who, joined: who.filter(isNew), posted: who.filter(has("投稿")) }; }).sort((a, b) => b.n - a.n);
-    const drawMedia = (list) => put("media", D.bars(list.map((m) => ({ label: m.source || m.category, note: m.category, value: m.n, color: m.category === "イケフェス公式ページ" ? "c-map" : "c-site",
-      text: "登録 " + num(m.joined.length) + "人（" + pct(m.joined.length, m.n, 1) + "）、投稿 " + num(m.posted.length) + "人", pick: () => X.inflow(all, { category: m.category, source: m.source }) })), "c-site", "人"),
-      list.length < media.length ? h("button", { type: "button", class: "btn btn-more", onclick: () => drawMedia(media) }, "すべて表示（" + num(media.length) + "件）") : null);
-    drawMedia(media.slice(0, 10));
-    put("media-note", "棒は、期間中に初めて使った人を、最初に来たときの流入元で分けたものです。登録と投稿は、その人たちのうち、ログインして会員とわかった人だけです。登録した" + num(joined.length) + "人のうち、流入元がわかるのは" + num(joined.filter((p) => p.inflow).length) + "人です。");
+    const media = [...t("inflow").filter((r) => r.category !== "集計対象外（重複）").reduce((m, r) => { const k = [r.category, r.source, X.isMap(r) ? "map" : ""].join("\t"); return m.set(k, (m.get(k) || 0) + r.users); }, new Map())]
+      .map(([k, n]) => { const [category, source, site] = k.split("\t"), map = site === "map", who = X.all.filter((p) => p.inflow === category && String(p.source) === source && X.isMap(p) === map); return { category, source, map, n, joined: who.filter(isNew), posted: who.filter(has("投稿")) }; }).sort((a, b) => b.n - a.n);
+    put("media", D.legend([{ label: "最初にみんまちDROPを開いた", color: "c-site" }, { label: "最初に埋め込みMAPを開いた", color: "c-map" }]), D.barsTop(media.map((m) => ({ label: m.source || m.category, note: m.category, value: m.n, color: m.map ? "c-map" : "c-site",
+      text: "登録 " + num(m.joined.length) + "人（" + pct(m.joined.length, m.n, 1) + "）、投稿 " + num(m.posted.length) + "人", pick: () => X.inflow(all, { map: m.map, category: m.category, source: m.source }) })), 10, "c-site", "人"));
+    put("media-note", "棒の長さは、期間中に初めて使った人の数です。最初に来たときの流入元（検索、SNS、計測用URLなど、来る前にいた場所）で分け、最初に開いたサイトを色で示しています。登録と投稿は、その人たちのうち、ログインして会員とわかった人だけです。登録した" + num(joined.length) + "人のうち、流入元がわかるのは" + num(joined.filter((p) => p.inflow).length) + "人です。");
 
     // ---- エリア別 ----
     const areaOf = new Map(spotNames.map((s) => [s.spot, s.area]));

@@ -16,7 +16,7 @@
     const applied = X.all.filter(X.applied);   // 特典応募時のアンケートに答えた人
     const whoDid = (type, title) => () => X.people(title, X.all.filter((p) => p.acts[type].length), { color: type === "投稿" ? "c-post" : "c-stamp" });
 
-    const whens = [["新規アカウント", "新規", "is-new"], ["既存アカウント", "既存", "is-old"], ["そのほか（登録日不明）", "登録日不明", "is-unknown"]]
+    const whens = [["新規アカウント", "新規", "is-new"], ["既存アカウント", "既存", "is-old"]]
       .map(([label, when, color]) => ({ label, color, list: X.all.filter((p) => p.when === when) }));
 
     put("users",

@@ -73,6 +73,7 @@
       put("groups", D.bars(groupBy(site, (r) => r.category).map((r) => ({ label: r.category, value: r.users, text: D.pct(r.users, count(site)), pick: () => X.inflow(p, { map: false, category: r.category }) })), "c-site", "人"));
       put("map-total", num(count(map)) + "人");
       put("map", D.bars(groupBy(map, (r) => r.entry).map((r) => ({ label: r.entry, value: r.users, text: D.pct(r.users, count(map)), pick: () => X.inflow(p, { map: true, entry: r.entry }) })), "c-map", "人"));
+      put("map-users", X.links([["埋め込みMAPの利用者（以前から使っている人も入れた数）", users.count("site", D.MAP, p), "人", () => X.site(D.MAP, p)]]));
       const pages = pv("func", "スポット閲覧", p), moved = users.count("moved", "all", p), linked = D.sum(clicks.filter((r) => r.link === "スポット詳細" && r.kind === "日" && p.has(String(r.key))), (r) => r.clicks);
       put("moved", D.metric({ label: "移動した人", value: moved, unit: "人", sub: "みんまちDROPの利用者の " + D.pct(moved, users.count("site", D.DROP, p)), pick: () => X.moved(p) }),
         D.metric({ label: "スポット詳細の全閲覧数", value: pages, unit: "回", sub: "うち埋め込みMAPから " + num(pv("moved", "all", p)) + "回（" + D.pct(pv("moved", "all", p), pages) + "）", pick: () => X.pages(p) }),

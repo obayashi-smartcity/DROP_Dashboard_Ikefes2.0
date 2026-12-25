@@ -17,7 +17,7 @@
 
     // ---- 段階ごとの内訳 ----
     const STAGES = [
-      { label: "ログインした会員", unit: "人", test: (p) => p.visits.length > 0, open: openPeople("c-access") },
+      { label: "利用アカウント", unit: "人", test: () => true, open: openPeople("c-access") },
       { label: "アカウント登録", unit: "人", test: isNew, open: openPeople("c-signup"), rate: (n) => "みんまちDROPの利用者の " + pct(n, siteUsers, 1) },
       { label: "スタンプを押した人", unit: "人", test: has("スタンプ"), open: openPeople("c-stamp") },
       { label: "投稿した人", unit: "人", test: has("投稿"), open: openPeople("c-post") },
@@ -28,7 +28,7 @@
     const rows = STAGES.flatMap((s) => KINDS.map(([kind, test], i) => ({
       s, kind, lead: !i, list: X.all.filter((p) => s.test(p) && test(p)), signups: X.all.filter((p) => isNew(p) && test(p)).length,
     })));
-    // 利用者の新規・既存は、端末の初回アクセスで分ける（会員の登録日とは別）。分けられない人は、会員の「登録日不明」と混ざらないように、表の下に書く
+    // 利用者の新規・既存は、端末の初回アクセスで分ける（会員の登録日とは別）。分けられない人は、表の下に書く
     const UNKNOWN = "判定できず";
     const visitors = (site) => (w) => users.count(site ? "site_visitor" : "visitor", (site ? site + "|" : "") + w, X.everyDay);
     const USERS = [
@@ -39,7 +39,6 @@
     /** 利用者の行のマス。両方を利用は、足し引きで求めた数なので、新規・既存の内訳は開けない。 */
     const userCell = (r, column) => {
       if (column === "合計") return link(r.n, r.open);
-      if (column === "登録日不明") return h("span", { class: "zero" }, "—");
       const n = r.of(column);
       return r.openOf ? link(n, () => r.openOf(column)) : num(n);
     };
@@ -61,7 +60,8 @@
     table.querySelectorAll("tbody tr").forEach((tr, i) => tr.classList.toggle("is-lead", Boolean(all[i].lead)));
     put("split", table);
     const [whole, ...parts] = USERS.map((r) => ({ name: r.users, n: r.of(UNKNOWN), open: r.openOf }));
-    put("unknown", "利用者のうち ", link(whole.n, () => whole.open(UNKNOWN)), "人は、GAに初回アクセスの記録がなく、新規か既存かを判定できません（" + parts.map((x) => x.name + " " + num(x.n) + "人").join("、") + "）。合計にだけ入れています。会員の「登録日不明」とは別の数字です。");
+    put("unknown", "利用者のうち ", link(whole.n, () => whole.open(UNKNOWN)), "人は、GAに初回アクセスの記録がなく、新規か既存かを判定できません（" + parts.map((x) => x.name + " " + num(x.n) + "人").join("、") + "）。合計にだけ入れています。");
+    put("start", X.startBars());
 
     // ---- 特典への応募 ----
     const posted = has("投稿"), stamped = has("スタンプ");

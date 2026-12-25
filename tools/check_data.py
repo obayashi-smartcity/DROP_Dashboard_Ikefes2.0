@@ -19,6 +19,7 @@ MAP, DROP = "埋め込みMAP", "みんまちDROP"
 MAP_FUNCS = ("マップ内スポット情報", "埋め込みMAPそのもの")
 MOVED, NOT_MOVED = "埋め込みMAPから移動した人", "移動していない人"
 VISITORS = ("新規", "既存", "判定できず")
+DIRECT = "直接追加"   # 会員登録の手続きを通さず、データベースに直接追加した建物ホスト。登録日がない
 DUPLICATE = "集計対象外（重複）"
 
 folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".memo/03_表示用データ"
@@ -89,6 +90,8 @@ def check_periods():
                 same("期間：合計＝スポット別の合計（閲覧・回数）", (at, part), sum(v(part, k) for k in keys(part)), v(*whole))
             same("期間：DROPS閲覧＝投稿一覧＋投稿の詳細（閲覧）", at, sum(v("drops_page", k) for k in keys("drops_page")), v("func", "DROPS閲覧"))
             same("期間：移動した人・閲覧は、スポット閲覧を超えない", at, u("moved", "all") <= u("func", "スポット閲覧") and v("moved", "all") <= v("func", "スポット閲覧"), True)
+            same("期間：スポット別に数える閲覧は、スポット閲覧を超えない", at, sum(v("spot_page", k) for k in keys("spot_page")) <= v("func", "スポット閲覧"), True)
+            same("期間：埋め込みMAP＝使い始め方の合計", at, (sum(u("map_start", k) for k in keys("map_start")), sum(v("map_start", k) for k in keys("map_start"))), (u("site", MAP), v("site", MAP)))
             same("期間：みんまちDROP＝移動した人＋していない人", at, u("from", MOVED) + u("from", NOT_MOVED), u("site", DROP))
 
 
@@ -96,7 +99,8 @@ def check_lists():
     """明細を絞り込んで数えた値が、dash_users・dash_pv と同じか。"""
     devices = load("list_devices")
     found = defaultdict(lambda: [0, 0])   # {(種別, 項目, 期間): [人数, 閲覧数]}
-    moved_func = defaultdict(lambda: [0, 0])
+    moved_func, map_start = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0])
+    start = {r["端末番号"]: r["使い始め"] for r in devices}
     with open(folder / "list_views.csv", encoding="utf-8-sig", newline="") as f:   # 大きいので、1行ずつ読む
         for r in csv.DictReader(f):
             counted = r["人数に数える"] == "はい"
@@ -105,6 +109,10 @@ def check_lists():
                     cell = found[r["種別"], r["項目"], span]
                     cell[0] += counted
                     cell[1] += n
+                    if (r["種別"], r["項目"]) == ("サイト", MAP):
+                        cell = map_start[start[r["端末番号"]], span]
+                        cell[0] += counted
+                        cell[1] += n
             if r["種別"] == "機能" and r["項目"] not in MAP_FUNCS:
                 cell = moved_func[(MOVED if r["埋め込みMAPから移動"] == "あり" else NOT_MOVED) + "|" + r["項目"]]
                 cell[0] += counted
@@ -132,7 +140,14 @@ def check_lists():
         same("明細：from", key, sum(r["みんまちDROPに数える"] == "はい" and r["埋め込みMAPから移動"] == mark for r in devices), users("from", key, DAYS))
     for key, cell in moved_func.items():
         same("明細：from_func", key, cell, [users("from_func", key, DAYS), views("from_func", key, DAYS)])
+    for key in keys("map_start"):
+        same("明細：埋め込みMAPの使い始め方", key, sum(r["使い始め"] == key and r["埋め込みMAPに数える"] == "はい" for r in devices), users("map_start", key, DAYS))
+        for span, days in SPANS.items():
+            same("明細：map_start", (span, key), map_start[key, span], [users("map_start", key, days), views("map_start", key, days)])
     new = [r for r in devices if r["新しい利用者に数える"] == "はい"]
+    # 流入分析の「埋め込みMAP」の人数＝最初に埋め込みMAPを開いた人のうち、期間中に埋め込みMAPの閲覧がある人＋閲覧の記録が残っていない人
+    by_map = [r for r in new if r["着地先の区分"] != "埋め込みMAP以外"]
+    same("明細：最初に埋め込みMAPを開いた人", "流入分析と、使い始め方の列", {r["端末番号"] for r in by_map}, {r["端末番号"] for r in devices if r["使い始め"] == "最初に埋め込みMAPを開いた"})
     inflow = [r for r in load("dash_inflow") if r["category"] != DUPLICATE]
     for col, name in (("date", "流入日"), ("category", "流入の種類"), ("source", "流入元"), ("entry", "着地先の区分"), ("landing", "着地先"), ("referrer", "参照元")):
         count = Counter()
@@ -163,6 +178,11 @@ def check_members():
     new = [r for r in people if r["when"] == "新規"]
     signup = load("dash_signup")
     same("登録", "meta", len(new), int(meta["signup"]))
+    undated = [r for r in new if not r["joined"]]   # 登録日のない人。合計には入れ、日別には入れない
+    same("登録", "登録日がないのは、直接追加した建物ホストだけ", [r["p"] for r in undated], [r["p"] for r in people if r["signup_from"] == DIRECT and r["kind"] == "建物ホスト"])
+    same("登録", "日別の合計＋登録日のない人", total(daily, "signup") + len(undated), int(meta["signup"]))
+    same("登録", "dash_signup の登録日のない人", total([r for r in signup if not r["date"]], "count"), len(undated))
+    same("登録", "新規と既存のほかはない", {r["when"] for r in people} <= {"新規", "既存"}, True)
     same("登録", "dash_signup", total(signup, "count"), len(new))
     for col in ("gender", "age", "kind", "first_site"):
         count = Counter()
