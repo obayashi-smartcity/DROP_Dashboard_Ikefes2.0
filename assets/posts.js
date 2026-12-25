@@ -101,7 +101,7 @@
     // ---- 昨年の投稿：昨年と今年 ----
     put("past-count", num(at("投稿", "y2026")) + "件");
     put("past-total", compare([["昨年 " + span("y2025"), "y2025"], ["今年 " + span("y2026"), "y2026"]], facts_));
-    put("past-note", "運営を除いています。今年は期間が2日短いことに注意してください。" + (most("y2026") && "今年の" + most("y2026")));
+    put("past-note", "運営を除いています。今年は期間が" + (at("日数", "y2025") - at("日数", "y2026")) + "日短いことに注意してください。" + (most("y2026") && "今年の" + most("y2026")));
     put("past-days", chart("昨年の日別の閲覧", "昨年の投稿", "y2025"), chart("今年の日別の閲覧", "昨年の投稿", "y2026"));
     cards("past", [["今年の閲覧", "pv_2026"], ["昨年の閲覧", "pv_2025"], ["今年のいいね！", "likes_2026"], ["昨年のいいね！", "likes_2025"]].map(([label, k]) => [label + "の多い順", (p) => p[k]]))(old.map((p) => ({ ...p, years: true })));
   }
@@ -123,7 +123,8 @@
       D.metric({ label: "投稿", value: meta.posts, unit: "件", pick: () => X.acts("投稿", "投稿", X.actsIn("投稿", X.everyDay)) }),
       D.metric({ label: "投稿した人", value: meta.posters, unit: "人", pick: () => X.people("投稿した人", X.all.filter((p) => p.acts["投稿"].length), { color: "c-post" }) }),
       D.metric({ label: "今年の投稿へのいいね！", value: meta.likes, unit: "件", pick: () => X.acts("今年の投稿へのいいね！", "いいね！", X.actsIn("いいね！", X.everyDay)) }));
-    put("hidden-note", "非公開の投稿 " + num(meta.posts_hidden) + "件は、件数にだけ含め、地図と一覧には出していません。" + X.DUP_NOTE);
+    const hiddenLikes = X.actions.filter((a) => a.type === "いいね！" && !a.post).length;
+    put("hidden-note", "非公開の投稿 " + num(meta.posts_hidden) + "件は、件数にだけ含め、地図と一覧には出していません。" + (hiddenLikes ? "いいね！の合計にも、非公開の投稿への " + num(hiddenLikes) + "件が入っています。" : "") + X.DUP_NOTE);
 
     const choice = (items, current, pick) => items.map((label, i) =>
       h("button", { type: "button", class: "btn", "aria-pressed": String(current(label, i)), onclick: () => { pick(label, i); shown = PAGE_SIZE; render(); } }, label));
@@ -140,6 +141,6 @@
     }
     drawHosts(t, all.filter((p) => p.kind === "建物ホスト"), meta);
     search.oninput = () => { shown = PAGE_SIZE; render(); };
-    D.periodFilter(document.getElementById("filter"), meta, (p) => { period = p; shown = PAGE_SIZE; render(); });
+    D.periodFilter(document.getElementById("filter"), meta, (p) => { period = p; shown = PAGE_SIZE; render(); }, true);
   });
 })();

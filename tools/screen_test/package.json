@@ -1,0 +1,13 @@
+{
+  "name": "ikefes-dashboard-screen-test",
+  "private": true,
+  "description": "画面の確認（手元の CSV と、gas/dashboard/コード.gs の模擬環境を使う）",
+  "scripts": {
+    "pages": "node pages.js",
+    "drill": "node drill.js",
+    "cross": "node cross.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

@@ -185,7 +185,9 @@
         }
         const t = tableReader(res);
         const meta = Object.fromEntries(t("meta").map((r) => [r.key, r.value]));
-        document.getElementById("period").textContent = "対象期間 " + meta.start.replace(/-/g, "/") + " 〜 " + meta.end.replace(/-/g, "/");
+        window.Dashboard.meta = meta;   // 日別のグラフを、みんまちDROPの開始日で分けるために使う（charts.js の columns）
+        const md = (d) => Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10));
+        document.getElementById("period").textContent = "対象期間 " + meta.start.slice(0, 4) + "/" + md(meta.start) + "〜" + md(meta.end) + (meta.start_map < meta.start ? "（埋め込みMAPは" + md(meta.start_map) + "から）" : "");
         document.getElementById("page-footer").textContent = "元データの取得 " + meta.data_at + "、集計 " + meta.built_at;
         render(t, meta);
         setState("ready", "元データ " + String(meta.data_at).slice(0, 10).replace(/-/g, "/") + " 時点");

@@ -24,7 +24,7 @@
       <div class="section-heading"><h2>KPIの達成状況</h2><div id="goals-csv"></div></div>
       <div class="section-body">
         <div class="goals" id="goals"></div>
-        <p class="note">達成・未達は、施策の対象者の値を目標と比べたものです。「全体」は比較用です。参考値は、データで確かめられない手入力の人数で計算しています。「少人数」は、30人に満たない人数で計算した値で、1人の違いで大きく動きます。<br>指標を押すと、計算のもとになった人数、全体との比較、数え方を変えたときの値が開きます。</p>
+        <p class="note">達成・未達は、施策の対象者の値を目標と比べたものです。「全体」は比較用です（利用者と閲覧は、みんまちDROPの全体）。参考値は、データで確かめられない手入力の人数で計算しています。「少人数」は、30人に満たない人数で計算した値で、1人の違いで大きく動きます。<br>指標を押すと、計算のもとになった人数、全体との比較、数え方を変えたときの値が開きます。</p>
       </div>
     </section>
     <section class="section">
@@ -32,7 +32,7 @@
       <div class="section-body">
         <div id="overlap"></div>
         <ol class="steps" id="steps"></ol>
-        <p class="note">利用者は、みんまちDROPと埋め込みMAPの両方を使った人を1人と数えています。利用アカウントとアカウント登録の割合は、みんまちDROPの利用者に対するものです（埋め込みMAPでは登録できないため）。投稿と応募の割合は、利用アカウントに対するものです。<br>新規・既存は、利用者では初めて使った日（GAの記録）、会員では登録日で分けています。</p>
+        <p class="note">利用者は、みんまちDROPと埋め込みMAPの両方を使った人を1人と数えています。利用アカウントとアカウント登録の割合は、みんまちDROPの利用者に対するものです（埋め込みMAPでは登録できないため）。投稿と応募の割合は、利用アカウントに対するものです（Summary詳細の割合は、アカウント登録に対するもの）。<br>新規・既存は、利用者では初めて使った日（GAの記録）、会員では登録日で分けています。みんまちDROPは10/19から、埋め込みMAPは9/25から数えています。</p>
       </div>
     </section>
     <section class="section">
@@ -40,7 +40,7 @@
       <div class="section-body">
         <div class="split" id="views"></div>
         <div class="metrics is-inner cols-4 kpi-spots" id="spots"></div>
-        <p class="note">埋め込みMAPのスポットは、スポットを指定したリンクから開いた回数です。地図の中でピンを押した回数は、ページの閲覧に入れず、横に書いています。</p>
+        <p class="note">埋め込みMAPは9/25から、みんまちDROPは10/19から数えています。棒は人数で、閲覧の回数を横に書いています。1人が複数のページやスポットを開くため、足しても合計の人数にはなりません。<br>埋め込みMAPのスポットは、スポットを指定したリンクから開いた分です。地図の中でピンを押した回数は、閲覧に入れず、横に書いています。<br>「投稿の詳細」は、イケフェスのページで投稿を開いた分で、昨年までの投稿も入ります。投稿ごとの閲覧（上の公式投稿のPV数や、投稿・いいね！のページ）は、マイページや中之島版から開いた分も入るため、合計は一致しません。</p>
       </div>
     </section>
     <section class="section">
@@ -52,7 +52,7 @@
       </div>
     </section>
     <section class="section">
-      <div class="section-heading"><h2>利用した日と時間帯</h2><div class="heat-tools"><div class="seg seg-sub" id="heat-kinds" role="group" aria-label="見るもの"></div><div class="seg seg-sub" id="heat-sites" role="group" aria-label="サイト"></div></div></div>
+      <div class="section-heading"><h2>利用した日と時間帯</h2><div class="heat-tools"><div class="seg seg-sub" id="heat-spans" role="group" aria-label="期間"></div><div class="seg seg-sub" id="heat-kinds" role="group" aria-label="見るもの"></div><div class="seg seg-sub" id="heat-sites" role="group" aria-label="サイト"></div></div></div>
       <div class="section-body">
         <p class="fact" id="heat-fact"></p>
         <div id="heat"></div>
@@ -60,7 +60,7 @@
       </div>
     </section>
     <section class="section">
-      <div class="section-heading"><h2>流入元ごとの利用と登録</h2></div>
+      <div class="section-heading"><h2>流入元ごとの利用と登録 <small>どこから来て、最初にどちらのサイトを開いたか</small></h2></div>
       <div class="section-body">
         <div class="media" id="media"></div>
         <p class="note" id="media-note"></p>
@@ -85,7 +85,7 @@
         <div class="section-heading"><h2>期間中の再訪</h2></div>
         <div class="section-body">
           <div id="again"></div>
-          <p class="note">端末ごとに、使った日の数を数えています。期間が終わったあとの継続利用はわかりません。</p>
+          <p class="note">端末ごとに、使った日の数を数えています（埋め込みMAPは9/25から、みんまちDROPは10/19から）。期間が終わったあとの継続利用はわかりません。</p>
         </div>
       </section>
     </div>

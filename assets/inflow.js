@@ -22,7 +22,7 @@
     const clicks = t("map_clicks");
     let list = [], kind = ALL, period = null;
 
-    // リンク先が ComingSoonページだったときのクリック。期間の前の参考値なので、期間の絞り込みでは変えない
+    // リンク先が ComingSoonページだったときのクリック。切り替え前の参考値なので、期間の絞り込みでは変えない
     const SOON = "ComingSoonページ", soon = clicks.find((r) => r.link === SOON && r.kind === "合計"), soonDays = clicks.filter((r) => r.link === SOON && r.kind === "日").map((r) => String(r.key)).sort();
     put("soon", D.metric({ label: SOON + "への移動", value: soon.clicks, unit: "回", sub: num(soon.users) + "人", pick: () => X.clicks(SOON) }));
     put("soon-days", D.md(soonDays[0]) + "〜" + D.md(soonDays[soonDays.length - 1]) + " 11:13");
@@ -67,12 +67,13 @@
       put("duplicate", "別タブで開いて重複した " + num(count(inPeriod) - total) + "人は除いています。");
       put("daily", D.columns({ days: p.days, mainDays: D.mainDaysOf(meta), unit: "人", value: (d) => count(list.filter((r) => r.date === d)),
         series: D.SITES.map((s) => ({ ...s, value: (d) => count(list.filter((r) => r.date === d && isMap(r) === (s.key === D.MAP))) })),
-        pick: (d) => X.inflow({ from: d, to: d, days: [d], has: (x) => x === d }) }));
+        pick: (d) => X.inflow(D.oneDay(d)) }));
       const map = list.filter(isMap), site = list.filter((r) => !isMap(r));
       put("groups-total", "埋め込みMAPを除く " + num(count(site)) + "人");
       put("groups", D.bars(groupBy(site, (r) => r.category).map((r) => ({ label: r.category, value: r.users, text: D.pct(r.users, count(site)), pick: () => X.inflow(p, { map: false, category: r.category }) })), "c-site", "人"));
       put("map-total", num(count(map)) + "人");
       put("map", D.bars(groupBy(map, (r) => r.entry).map((r) => ({ label: r.entry, value: r.users, text: D.pct(r.users, count(map)), pick: () => X.inflow(p, { map: true, entry: r.entry }) })), "c-map", "人"));
+      put("map-users", X.links([["埋め込みMAPの利用者（以前から使っている人も入れた数）", users.count("site", D.MAP, p), "人", () => X.site(D.MAP, p)]]));
       const pages = pv("func", "スポット閲覧", p), moved = users.count("moved", "all", p), linked = D.sum(clicks.filter((r) => r.link === "スポット詳細" && r.kind === "日" && p.has(String(r.key))), (r) => r.clicks);
       put("moved", D.metric({ label: "移動した人", value: moved, unit: "人", sub: "みんまちDROPの利用者の " + D.pct(moved, users.count("site", D.DROP, p)), pick: () => X.moved(p) }),
         D.metric({ label: "スポット詳細の全閲覧数", value: pages, unit: "回", sub: "うち埋め込みMAPから " + num(pv("moved", "all", p)) + "回（" + D.pct(pv("moved", "all", p), pages) + "）", pick: () => X.pages(p) }),
