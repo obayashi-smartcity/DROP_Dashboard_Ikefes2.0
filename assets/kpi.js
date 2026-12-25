@@ -329,7 +329,7 @@
       .map(([k, n]) => { const [category, source, site] = k.split("\t"), map = site === "map", who = X.all.filter((p) => p.inflow === category && String(p.source) === source && X.isMap(p) === map); return { category, source, map, n, joined: who.filter(isNew), posted: who.filter(has("投稿")) }; }).sort((a, b) => b.n - a.n);
     put("media", D.legend([{ label: "最初にみんまちDROPを開いた", color: "c-site" }, { label: "最初に埋め込みMAPを開いた", color: "c-map" }]), D.barsTop(media.map((m) => ({ label: m.source || m.category, note: m.category, value: m.n, color: m.map ? "c-map" : "c-site",
       text: "登録 " + num(m.joined.length) + "人（" + pct(m.joined.length, m.n, 1) + "）、投稿 " + num(m.posted.length) + "人", pick: () => X.inflow(all, { map: m.map, category: m.category, source: m.source }) })), 10, "c-site", "人"));
-    put("media-note", "棒の長さは、期間中に初めて使った人の数です。最初に来たときの流入元（検索、SNS、計測用URLなど、来る前にいた場所）で分け、最初に開いたサイトを色で示しています。登録と投稿は、その人たちのうち、ログインして会員とわかった人だけです。登録した" + num(joined.length) + "人のうち、流入元がわかるのは" + num(joined.filter((p) => p.inflow).length) + "人です。");
+    put("media-note", "棒の長さは、期間中に初めて使った人の数です。最初に来たときの流入元（検索、SNS、計測用URLなど、来る前にいた場所）で分け、最初に開いたサイトを色で示しています。登録と投稿は、その人たちのうち、ログインして会員とわかった人だけです。登録した" + num(joined.length) + "人のうち、流入元がわかるのは" + num(joined.filter((p) => p.inflow).length) + "人です。アカウント登録のページの「初回の着地先」は、位置情報の設定ページなどから記録が始まった人も分けているため、人数が違います。埋め込みMAPの流入元は、流入分析の「マップ内スポット情報」などとは分け方が違い、人数が少し違います。");
 
     // ---- エリア別 ----
     const areaOf = new Map(spotNames.map((s) => [s.spot, s.area]));

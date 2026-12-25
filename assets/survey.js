@@ -10,6 +10,7 @@
       const items = X.items.filter((i) => i.survey === name);
       return { name, items, people: all.filter((p) => items.some((i) => X.answersOf(p, i).length)), color: name === "会員登録時" ? "c-signup" : "c-access" };
     });
+    const FROM = { "直接追加": "データベースに直接追加した建物ホスト" };   // dash_people.csv の signup_from の、文章での書き方
     const WHOLE = "全体", HOST = ["建物ホストを含む", "建物ホストを除く"];
     const SURVEYS = { [HOST[0]]: surveysOf(X.all), [HOST[1]]: surveysOf(X.all.filter((p) => p.kind !== "建物ホスト")) };
     let host = HOST[0], survey = SURVEYS[host][0], split = WHOLE;
@@ -64,6 +65,11 @@
       const parts = new Set(survey.people.map((p) => p.when)).size > 1 ? X.WHEN.map((w) => [w, (p) => p.when === w]) : ["一般", "建物ホスト"].map((k) => [k, (p) => p.kind === k]);
       put("kpis", D.metric({ label: "回答した人", value: survey.people.length, unit: "人", pick: open("に答えた人", survey.people) }),
         parts.filter(([, test]) => survey.people.some(test)).map(([name, test], i, list) => (list.length > 1 ? tile("うち" + name, test) : null)).filter(Boolean));
+
+      // 登録した人のうち、会員登録時の回答がない人。登録の人数（アカウント登録のページ）との差になる
+      const joined = X.joinedIn(X.everyDay).filter((p) => host === HOST[0] || p.kind !== "建物ホスト"), silent = joined.filter((p) => !survey.people.includes(p));
+      const from = [...new Set(silent.map((p) => p.signup_from))].map((k) => (FROM[k] || k + "から登録した人") + silent.filter((p) => p.signup_from === k).length + "人").join("、");
+      put("survey-note", survey.name === "会員登録時" && silent.length ? "登録した" + num(joined.length) + "人のうち " + num(silent.length) + "人は、回答の記録がありません（" + from + "）。" : "");
 
       const groups = [{ name: WHOLE, list: survey.people }, ...(dim ? dim.groups : [])];
       const rows = survey.items.flatMap((i) => i.options.map((o) => ({ i, o })));

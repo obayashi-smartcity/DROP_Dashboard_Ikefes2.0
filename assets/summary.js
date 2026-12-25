@@ -26,7 +26,7 @@
       D.SITES.map((s) => D.metric({ label: s.key, value: users.count("site", s.key, all), unit: "人", mark: s.color, pick: () => X.site(s.key),
         ...(s.key === D.MAP ? { parts: halves("site", s.key, (p) => X.site(s.key, p)) } : { sub: D.md(days[0]) + "〜" + D.md(days[days.length - 1]) }) })),
       D.metric({ label: "両方を利用", value: D.bothOf(users, all), unit: "人", pick: () => X.both() }));
-    put("halves-note", "埋め込みMAPは" + D.md(X.everyDay.from) + "から、みんまちDROPは" + D.md(days[0]) + "から数えています。" + X.HALF_NOTE);
+    put("halves-note", "埋め込みMAPは" + D.md(X.everyDay.from) + "から、みんまちDROPは" + D.md(days[0]) + "から数えています。" + X.HALF_NOTE + (target.access ? "利用者の目標は、" + D.md(X.everyDay.from) + "からの利用者の合計（埋め込みMAPだけの人も入る）と比べています。" : ""));
     put("kpis",
       D.metric({ label: "利用アカウント", value: X.all.length, unit: "人", pick: () => X.people("利用アカウント", X.all) }),
       D.metric({ label: "アカウント登録", value: meta.signup, unit: "人", target: target.signup, color: "c-signup", pick: () => X.people("アカウント登録", X.joinedIn(X.everyDay)) }),
